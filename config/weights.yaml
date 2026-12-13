@@ -6,6 +6,8 @@ acs:
 fcc:
   # Fill these in after `make fcc-profile` prints the real values in your files.
   geography_type_county: "County"
+  area_type_total: "Total"       # area_data_type row that covers the whole county (others: Urban, Rural, Tribal, Nontribal)
+  fixed_data_type: "Fixed Broadband"   # provider summary data_type for fixed service
   residential_code: "R"          # value of biz_res for residential units
   terrestrial_technology_label: "Any Terrestrial"   # the summary row that excludes satellite
   starlink_provider_id: null     # leave null to auto-detect from the provider list

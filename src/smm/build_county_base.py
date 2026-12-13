@@ -16,14 +16,27 @@ def build(con: duckdb.DuckDBPyConnection, acs_path, cfg: dict) -> duckdb.DuckDBP
         county=fcc["geography_type_county"],
         res=fcc["residential_code"],
         terrestrial=fcc["terrestrial_technology_label"],
+        area=fcc.get("area_type_total", "Total"),
     )
     return con.sql(sql)
+
+
+def check_unique(con: duckdb.DuckDBPyConnection, rel: duckdb.DuckDBPyRelation) -> None:
+    """Fail if any county appears more than once, which means a filter is missing upstream."""
+    con.register("_county_base_check", rel)
+    dupes = con.execute(
+        "SELECT county_fips, count(*) FROM _county_base_check GROUP BY 1 HAVING count(*) > 1 LIMIT 5"
+    ).fetchall()
+    con.unregister("_county_base_check")
+    if dupes:
+        raise ValueError(f"county_base has duplicate counties, e.g. {dupes}. Check the FCC filters.")
 
 
 def main() -> None:
     con = duckdb.connect()
     register(con, RAW_FCC)
     rel = build(con, PROCESSED / "acs_county.parquet", config())
+    check_unique(con, rel)
     out = PROCESSED / "county_base.parquet"
     rel.write_parquet(str(out))
     n, unmatched = con.execute(

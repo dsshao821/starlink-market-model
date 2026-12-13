@@ -3,7 +3,11 @@ from pathlib import Path
 
 import duckdb
 
-from smm.build_county_base import build
+import shutil
+
+import pytest
+
+from smm.build_county_base import build, check_unique
 from smm.check_starlink_coverage import coverage_stats
 from smm.ingest_acs import to_parquet
 from smm.load_fcc import register, starlink_provider_ids
@@ -28,7 +32,11 @@ def test_acs_parquet_and_join(tmp_path):
     assert to_parquet(ACS_ROWS, acs) == 2
     con = duckdb.connect()
     register(con, FIX)
-    rows = {r[0]: r for r in build(con, acs, CFG).fetchall()}
+    rel = build(con, acs, CFG)
+    check_unique(con, rel)  # the Urban and Rural fixture rows must not fan out the join
+    fetched = rel.fetchall()
+    assert len(fetched) == 2
+    rows = {r[0]: r for r in fetched}
     la, yk = rows["06037"], rows["02290"]
     assert yk[3] is None  # Census "-666666666" becomes null income
     assert round(yk[4], 2) == 0.20  # satellite share
@@ -41,4 +49,21 @@ def test_starlink_detection_and_coverage():
     ids = starlink_provider_ids(con)
     assert ids == ["430076"]
     s = coverage_stats(con, ids, "County")
-    assert s["counties"] == 2 and s["min"] == 0.95
+    # Kalawao has no Starlink row, so it counts as 0 instead of dropping out
+    assert s["counties"] == 3 and s["no_starlink_row"] == 1
+    assert s["min"] == 0.0 and s["max"] == 0.99  # Yukon's Mobile Broadband row (1.0) is ignored
+
+
+def test_duplicate_guards(tmp_path):
+    for f in FIX.glob("*.csv"):
+        shutil.copy(f, tmp_path / f.name)
+    with open(tmp_path / "provider_summary.csv", "a") as fh:
+        fh.write("County,06037,Los Angeles County,Fixed Broadband,430076,0.50,0.50\n")
+    con = duckdb.connect()
+    register(con, tmp_path)
+    with pytest.raises(ValueError, match="more than one Starlink row"):
+        coverage_stats(con, ["430076"], "County")
+
+    dup = con.sql("SELECT * FROM (VALUES ('06037'), ('06037'), ('02290')) t(county_fips)")
+    with pytest.raises(ValueError, match="duplicate counties"):
+        check_unique(con, dup)

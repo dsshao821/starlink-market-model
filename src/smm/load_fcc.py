@@ -21,10 +21,14 @@ def register(con: duckdb.DuckDBPyConnection, raw_dir=RAW_FCC) -> None:
         if not path.exists():
             sys.exit(f"Missing {path}. See data/raw/fcc/README.md")
         con.execute(f"CREATE OR REPLACE VIEW fcc_{name} AS SELECT * FROM read_csv_auto('{path}', all_varchar=true)")
-        cols = {r[0] for r in con.execute(f"DESCRIBE fcc_{name}").fetchall()}
+        cols = columns(con, f"fcc_{name}")
         missing = [c for c in required if c not in cols]
         if missing:
             sys.exit(f"{path.name} lacks columns {missing}. Found: {sorted(cols)}")
+
+
+def columns(con: duckdb.DuckDBPyConnection, view: str) -> set[str]:
+    return {r[0] for r in con.execute(f"DESCRIBE {view}").fetchall()}
 
 
 def starlink_provider_ids(con: duckdb.DuckDBPyConnection) -> list[str]:

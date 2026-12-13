@@ -1,5 +1,5 @@
 -- One row per county: households and income from ACS, terrestrial 100/20 availability from FCC.
--- Placeholders {county}, {res} and {terrestrial} come from config/weights.yaml.
+-- Placeholders {county}, {area}, {res} and {terrestrial} come from config/weights.yaml.
 WITH fcc AS (
     SELECT
         geography_id                         AS county_fips,
@@ -7,7 +7,7 @@ WITH fcc AS (
         TRY_CAST(speed_100_20 AS DOUBLE)     AS share_100_20_raw
     FROM fcc_geo_summary
     WHERE geography_type = '{county}'
-      AND area_data_type = 'Total'
+      AND area_data_type = '{area}'
       AND biz_res = '{res}'
       AND technology = '{terrestrial}'
 )

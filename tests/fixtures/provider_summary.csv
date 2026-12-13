@@ -2,3 +2,4 @@ geography_type,geography_id,geography_desc,data_type,provider_id,res_st_pct,bus_
 County,06037,Los Angeles County,Fixed Broadband,430076,0.99,0.98
 County,02290,Yukon-Koyukuk Census Area,Fixed Broadband,430076,0.95,0.90
 County,06037,Los Angeles County,Fixed Broadband,130000,0.80,0.70
+County,02290,Yukon-Koyukuk Census Area,Mobile Broadband,430076,1.0,1.0
