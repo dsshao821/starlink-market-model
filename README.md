@@ -7,14 +7,25 @@
 
 ## Takeaway
 
-Where Starlink is available can't tell you where to sell it, because the FCC's broadband map lists it almost everywhere. In at least 9 of 10 US counties, Starlink's listed residential coverage rounds to 100%. Only 3 of 3,232 counties fall below 70%, at about 1% each, and why is still unconfirmed (see Known data issues). So coverage stays out of the score, and the model ranks counties on what does vary: unmet demand, ability to pay, competing service and network capacity.
+Where Starlink is available can't tell you where to sell it, because the FCC's broadband map lists it almost everywhere. In at least 9 of 10 US counties, Starlink's listed residential coverage rounds to 100%. Only 3 of 3,232 counties fall below 70%, at about 1% each, and why is still unconfirmed (see Known data issues). So coverage stays out of the score. The v1 model ranks counties on what does vary: unmet demand, ability to pay and headroom (how little satellite service is already in use). Competing service is planned for milestone 5 and network capacity for milestone 7.
+
+**Weekend 2 (v1 score).** Ranking by unserved households alone let big, well-served metros lead: at full weight, 18 of the top 25 counties were already at least 94% served by terrestrial 100/20, and Los Angeles ranked first. Its gap appears to be mostly scattered urban addresses, not a lack of options. So urban unserved households now count at 0.25 of a rural one. At that weight, 9 of the top 25 are 94%+ served. Los Angeles still ranks first (score 15,551, ahead of Matanuska-Susitna at 11,555), because its gap is so large. The weight was not tuned to move it. `make sanity` prints how the ranking moves with the weight:
+
+| Urban weight | Los Angeles rank | Top-25 counties 94%+ served |
+| --- | --- | --- |
+| 0.1 | 3 | 8 |
+| 0.25 (default) | 1 | 9 |
+| 0.5 | 1 | 15 |
+| 1.0 (no discount) | 1 | 18 |
+
+v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits for the capacity model (milestone 7).
 
 ## Status
 
 | Milestone | State |
 | --- | --- |
 | 1. Data in (FCC county summaries + ACS) | done |
-| 2. Speeds and v1 score | code in, first real run pending |
+| 2. Speeds and v1 score | done |
 | 3. Ship v1 site | not started |
 | 4. MCP server | not started |
 | 5. Competitor layer | not started |
