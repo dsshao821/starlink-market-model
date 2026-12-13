@@ -1,0 +1,13 @@
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+RAW_FCC = ROOT / "data" / "raw" / "fcc"
+PROCESSED = ROOT / "data" / "processed"
+SQL = ROOT / "sql"
+CONFIG = ROOT / "config" / "weights.yaml"
+
+
+def config() -> dict:
+    return yaml.safe_load(CONFIG.read_text())

@@ -1,0 +1,4 @@
+area_data_type,geography_type,geography_id,geography_desc,biz_res,technology,total_units,speed_02_02,speed_100_20
+Total,County,06037,Los Angeles County,R,Any Terrestrial,3500000,1.0,0.97
+Total,County,02290,Yukon-Koyukuk Census Area,R,Any Terrestrial,2500,0.6,0.12
+Total,County,02290,Yukon-Koyukuk Census Area,R,Any Technology,2500,1.0,0.99

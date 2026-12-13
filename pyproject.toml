@@ -1,0 +1,23 @@
+[project]
+name = "starlink-market-model"
+version = "0.1.0"
+description = "Unofficial public model of where Starlink should sell next"
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb>=1.1",
+    "httpx>=0.27",
+    "pyyaml>=6",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/smm"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

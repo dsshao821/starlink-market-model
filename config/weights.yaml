@@ -1,0 +1,18 @@
+# Every assumption in one place. The MCP layer will read and override these.
+
+acs:
+  vintage: 2024            # 2020-2024 5-year. 2021-2025 is expected January 2027.
+
+fcc:
+  # Fill these in after `make fcc-profile` prints the real values in your files.
+  geography_type_county: "County"
+  residential_code: "R"          # value of biz_res for residential units
+  terrestrial_technology_label: "TODO: set after profiling"   # the summary row that excludes satellite
+  starlink_provider_id: null     # leave null to auto-detect from the provider list
+
+score_v1:                         # weighted geometric mean of percentile ranks
+  need: 0.35
+  ability_to_pay: 0.25
+  headroom: 0.20
+  competition: 0.20
+  income_floor_usd: 40000         # counties below this can't score high on need alone
