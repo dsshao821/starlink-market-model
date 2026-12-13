@@ -7,7 +7,7 @@ fcc:
   # Fill these in after `make fcc-profile` prints the real values in your files.
   geography_type_county: "County"
   residential_code: "R"          # value of biz_res for residential units
-  terrestrial_technology_label: "TODO: set after profiling"   # the summary row that excludes satellite
+  terrestrial_technology_label: "Any Terrestrial"   # the summary row that excludes satellite
   starlink_provider_id: null     # leave null to auto-detect from the provider list
 
 score_v1:                         # weighted geometric mean of percentile ranks

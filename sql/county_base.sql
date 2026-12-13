@@ -7,6 +7,7 @@ WITH fcc AS (
         TRY_CAST(speed_100_20 AS DOUBLE)     AS share_100_20_raw
     FROM fcc_geo_summary
     WHERE geography_type = '{county}'
+      AND area_data_type = 'Total'
       AND biz_res = '{res}'
       AND technology = '{terrestrial}'
 )
