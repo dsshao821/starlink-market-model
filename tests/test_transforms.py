@@ -67,3 +67,26 @@ def test_duplicate_guards(tmp_path):
     dup = con.sql("SELECT * FROM (VALUES ('06037'), ('06037'), ('02290')) t(county_fips)")
     with pytest.raises(ValueError, match="duplicate counties"):
         check_unique(con, dup)
+
+
+def test_diagnose_unmatched_and_lowest(tmp_path):
+    from smm.diagnose import connecticut_hint, lowest_coverage, unmatched
+
+    for f in FIX.glob("*.csv"):
+        shutil.copy(f, tmp_path / f.name)
+    with open(tmp_path / "geo_summary.csv", "a") as fh:
+        fh.write("Total,County,09001,Fairfield County,R,Any Terrestrial,370000,1.0,0.95\n")
+    rows = ACS_ROWS + [
+        ["Western Connecticut Planning Region, Connecticut", "100000", "350000", "330000", "4000", "1000", "15000", "09", "190"],
+    ]
+    acs = tmp_path / "acs.parquet"
+    to_parquet(rows, acs)
+    con = duckdb.connect()
+    register(con, tmp_path)
+    u = unmatched(con, acs, CFG["fcc"])
+    assert [r[0] for r in u["acs_only"]] == ["09190"]
+    assert [r[0] for r in u["fcc_only"]] == ["09001", "15005"]
+    assert connecticut_hint(u).startswith("Connecticut: ACS uses the 9 planning regions")
+
+    low = lowest_coverage(con, ["430076"], CFG["fcc"], n=2)
+    assert low[0][0] in {"09001", "15005"} and low[0][4] is True  # no Starlink row, counted as 0

@@ -32,6 +32,7 @@ make acs                      # pull ACS county tables -> data/processed/acs_cou
 make fcc-profile              # print the label values in the FCC files; set them in config/weights.yaml
 make county                   # build data/processed/county_base.parquet
 make starlink-check           # how much does Starlink coverage vary by county?
+make diagnose                 # list unmatched counties and the lowest Starlink coverage
 make test
 ```
 
