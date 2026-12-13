@@ -6,7 +6,10 @@ requires-python = ">=3.11"
 dependencies = [
     "duckdb>=1.1",
     "httpx>=0.27",
+    "numpy>=1.24",
     "pyyaml>=6",
+    "pyshp>=2.3",
+    "shapely>=2.0",
 ]
 
 [dependency-groups]

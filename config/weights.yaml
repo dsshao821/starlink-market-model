@@ -6,15 +6,63 @@ acs:
 fcc:
   # Fill these in after `make fcc-profile` prints the real values in your files.
   geography_type_county: "County"
+  area_type_urban: "Urban"       # area_data_type rows used to split unserved households
+  area_type_rural: "Rural"
   area_type_total: "Total"       # area_data_type row that covers the whole county (others: Urban, Rural, Tribal, Nontribal)
   fixed_data_type: "Fixed Broadband"   # provider summary data_type for fixed service
   residential_code: "R"          # value of biz_res for residential units
   terrestrial_technology_label: "Any Terrestrial"   # the summary row that excludes satellite
   starlink_provider_id: null     # leave null to auto-detect from the provider list
 
-score_v1:                         # weighted geometric mean of percentile ranks
-  need: 0.35
-  ability_to_pay: 0.25
-  headroom: 0.20
-  competition: 0.20
+ookla:
+  year: 2026                     # newest fixed file on s3://ookla-open-data as of 2026-12-13
+  quarter: 3
+  # [min_lon, min_lat, max_lon, max_lat] boxes around the states, DC and Puerto Rico.
+  # They overlap Canada and Mexico; tiles outside every county are dropped later.
+  us_boxes:
+    conus: [-125.0, 24.3, -66.8, 49.5]
+    alaska: [-180.0, 51.0, -129.9, 71.5]
+    aleutians_east_of_180: [172.0, 51.0, 180.0, 53.5]
+    hawaii: [-160.6, 18.8, -154.7, 22.4]
+    puerto_rico: [-67.98, 17.85, -65.2, 18.6]
+  min_tests: 30                  # counties with fewer tests use the FCC need input alone
+
+geo:
+  # 2021 is the last cartographic file with Connecticut's 8 old counties, which the FCC uses.
+  county_shapes_url: "https://www2.census.gov/geo/tiger/GENZ2021/shp/cb_2021_us_county_500k.zip"
+
+score_v1:
+  # fit = weighted geometric mean of percentile ranks; score = unserved households x fit
+  weights:
+    need: 0.45
+    ability_to_pay: 0.30
+    headroom: 0.25
+    # competition joins in weekend 5 (competitor layer)
+  need_blend:                     # how the need input mixes its two sources
+    fcc_gap: 0.7                  # share of locations without terrestrial 100/20 (FCC)
+    ookla_slow: 0.3               # low median fixed download across the county's tiles (Ookla)
+  urban_weight: 0.25              # market size counts urban unserved households at this weight, rural at 1
+  rank_floor: 0.01                # lowest percentile allowed, so one zero can't erase a county
   income_floor_usd: 40000         # counties below this can't score high on need alone
+  income_floor_factor: 0.5        # ability to pay is multiplied by this below the floor
+
+tiers:
+  # Tiers go by score (unserved households x fit), so market size counts.
+  # Income under score_v1.income_floor_usd is always Low priority (low ability to pay).
+  push_min_score_pct: 0.75        # Push: score in the top quarter of counties ...
+  push_min_fit_pct: 0.50          # ... and fit in the top half, so a big market can't carry a weak fit
+  grow_min_score_pct: 0.50        # Grow: score in the top half ...
+  grow_min_fit_pct: 0.25          # ... with fit out of the bottom quarter, or
+  grow_any_size_fit_pct: 0.75     # fit in the top quarter at any size (good fit, smaller market)
+  # Everything else is Low priority.
+  # Hold comes from the capacity model in weekend 7; no county is Hold in v1.
+
+sanity:
+  known_counties:                 # printed with their inputs so you can judge them by eye
+    "06037": Los Angeles, CA
+    "06029": Kern, CA
+    "06027": Inyo, CA
+    "53033": King, WA
+    "53047": Okanogan, WA
+    "02290": Yukon-Koyukuk, AK
+    "48301": Loving, TX

@@ -17,6 +17,8 @@ def build(con: duckdb.DuckDBPyConnection, acs_path, cfg: dict) -> duckdb.DuckDBP
         res=fcc["residential_code"],
         terrestrial=fcc["terrestrial_technology_label"],
         area=fcc.get("area_type_total", "Total"),
+        urban=fcc.get("area_type_urban", "Urban"),
+        rural=fcc.get("area_type_rural", "Rural"),
     )
     return con.sql(sql)
 

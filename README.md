@@ -14,7 +14,7 @@ Where Starlink is available can't tell you where to sell it, because the FCC's b
 | Milestone | State |
 | --- | --- |
 | 1. Data in (FCC county summaries + ACS) | done |
-| 2. Speeds and v1 score | not started |
+| 2. Speeds and v1 score | code in, first real run pending |
 | 3. Ship v1 site | not started |
 | 4. MCP server | not started |
 | 5. Competitor layer | not started |
@@ -33,6 +33,10 @@ make fcc-profile              # print the label values in the FCC files; set the
 make county                   # build data/processed/county_base.parquet
 make starlink-check           # how much does Starlink coverage vary by county?
 make diagnose                 # list unmatched counties and the lowest Starlink coverage
+make ookla                    # download Ookla fixed tiles (~360 MB, once) and keep the US ones
+make ookla-county             # assign tiles to counties -> data/processed/ookla_county.parquet
+make score                    # v1 score and tiers -> data/processed/county_score_v1.parquet
+make sanity                   # hard checks, then top 25, bottom 25 and counties you know
 make test
 ```
 
@@ -42,18 +46,38 @@ make test
 | --- | --- | --- |
 | FCC National Broadband Map (BDC) | availability by provider and technology | US government, public |
 | Census ACS 5-year (2020-2024) | income, households, internet subscriptions | public domain; Census API terms |
-| Ookla open data (milestone 2) | fixed speed tiles | CC BY-NC-SA 4.0 |
+| Ookla open data, fixed tiles (2026 Q3) | median download per county | CC BY-NC-SA 4.0 |
+| Census cartographic county boundaries (2021, 1:500k) | assigning Ookla tiles to counties | public domain |
 | CelesTrak GP data (milestone 6) | Starlink orbital elements | CelesTrak usage policy |
 
 ## Method, assumptions and limits
 
-_Filled in as the model is built. Every weight lives in `config/weights.yaml`._
+Every weight and threshold lives in `config/weights.yaml`.
+
+### v1 county score
+
+Each input becomes a percentile rank across counties (0 to 1), so units don't matter:
+
+- **Need:** share of locations without terrestrial 100/20 Mbps (FCC), blended 70/30 with a low median Ookla fixed download across the county's tiles. Counties with fewer than 30 Ookla tests use the FCC input alone.
+- **Ability to pay:** median household income (ACS). Below $40,000 the rank is halved, so a poor county can't score high on need alone.
+- **Headroom:** a low satellite subscription share (ACS B28002). A high share means the market is already penetrated, and that share includes Viasat and HughesNet.
+- **Market size:** households without terrestrial 100/20 (a count, not a share). Rural unserved households count fully and urban ones at a weight set in `score_v1.urban_weight` (0.25), because an urban gap is more often an address-level availability gap in a well-served metro than a lack of options. The urban/rural split uses the FCC Urban and Rural rows and is applied to the ACS household count. Census "urban" includes small towns of 2,500 or more, so this can discount a small-town county too. `make sanity` prints how the ranking moves at weights 0.1, 0.25, 0.5 and 1.0.
+
+Fit is the weighted geometric mean of need (0.45), ability to pay (0.30) and headroom (0.25), so one strong input can't hide a weak one; ranks are floored at 0.01 so a single zero can't erase a county. **Score = market size x fit.**
+
+Tiers: **Low priority** for counties whose income is under $40,000 (low ability to pay, as the plan defines it). Of the rest, **Push** = score in the top quarter and fit in the top half (so a big market can't carry a weak fit). **Grow** = score in the top half with fit out of the bottom quarter, or fit in the top quarter at any size (the plan's "good fit, but smaller market"). Everything else is Low priority. Score tracks market size closely, so a big metro with good service but many unserved households in total (Los Angeles) can still rank high, and a small, poorly served rural county with a strong fit still reaches Grow. **Hold** needs the capacity model (milestone 7), so no county is Hold in v1.
+
+Ookla tiles (about 610 m square) go to the county that contains their centre point. Speedtest data measures all fixed internet in a tile, not Starlink, and tests cluster where people test, which is why it is only 30% of need.
 
 ### Known data issues
 
 - **Connecticut geography.** ACS 2020-2024 reports Connecticut as 9 planning regions, but the FCC still uses the 8 old counties. `make acs` pulls Connecticut at town level and rolls the towns up to the old counties with the Census crosswalk in `data/reference/`. Counts are summed and the ingest stops if households don't add up. Median income is the household-weighted average of town medians, so it is an approximation for those 8 counties.
 - **Three counties with ~1% Starlink coverage.** In the FCC provider summary, Starlink shows 0.97% in Beaver County, PA (42007), 1.28% in Westmoreland County, PA (42129) and 1.51% in Cecil County, MD (24015). These are not a scaling error: the file uses a 0-1 scale and the raw and scaled values match. They are outliers, since the next lowest county is Los Alamos, NM at 72.9%, and their neighbours (Allegheny, Washington, Harford) are at about 99.9%. Likely a reporting quirk in the FCC data, such as a partial filing, but unconfirmed. With 3 of 3,232 counties affected, the conclusion that Starlink coverage barely varies is unchanged. They are left as reported rather than corrected.
 - **Territories.** 11 FCC rows (American Samoa, Guam, Northern Mariana Islands, US Virgin Islands) have no ACS row because ACS county data covers only the states, DC and Puerto Rico. They are outside the model.
+
+## Attribution
+
+Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps was accessed on 13 December 2026 from [AWS](https://aws.amazon.com/marketplace/pp/prodview-breawk6ljkovm#resources). Based on this project's analysis of Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps for Q3 2026. Ookla trademarks used under license and reprinted with permission. Ookla data is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); tables derived from it in this repo (`ookla_county`, `county_score_v1`) are shared under the same license and for noncommercial use.
 
 ## What I'd do with internal data
 

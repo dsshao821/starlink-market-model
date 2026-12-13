@@ -41,6 +41,9 @@ def test_acs_parquet_and_join(tmp_path):
     assert yk[3] is None  # Census "-666666666" becomes null income
     assert round(yk[4], 2) == 0.20  # satellite share
     assert round(la[7], 2) == 0.97 and round(yk[7], 2) == 0.12  # terrestrial 100/20
+    # unserved FCC units by area type, from the Urban and Rural fixture rows (3.4M at 50%; 2,500 at 80%)
+    assert la[8] == 1_700_000 and la[9] is None
+    assert yk[8] is None and round(yk[9]) == 500
 
 
 def test_starlink_detection_and_coverage():
