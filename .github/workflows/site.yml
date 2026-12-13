@@ -1,0 +1,80 @@
+# Builds the Evidence site on every pull request and push to main.
+# Publishing to GitHub Pages is off until the repo variable SITE_PUBLISH is
+# set to "true", so merging this file publishes nothing.
+name: site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      sample: ${{ steps.data.outputs.sample }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for exported site data
+        id: data
+        run: |
+          if [ -f site/sources/counties/county_score.csv ] && [ -f site/static/counties.geojson ]; then
+            echo "sample=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "No exported data yet, building with made-up counties"
+            echo "sample=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.data.outputs.sample == 'true'
+        uses: astral-sh/setup-uv@v5
+
+      - if: steps.data.outputs.sample == 'true'
+        run: uv run python -m smm.site_sample
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: site/.nvmrc
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        working-directory: site
+        run: npm ci
+
+      - name: Load data
+        working-directory: site
+        run: npm run sources
+
+      - name: Build
+        working-directory: site
+        env:
+          EVIDENCE_BUILD_DIR: ./build/starlink-market-model
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/build/starlink-market-model
+
+  deploy:
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      vars.SITE_PUBLISH == 'true' && needs.build.outputs.sample == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

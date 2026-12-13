@@ -1,4 +1,4 @@
-.PHONY: acs fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 test
+.PHONY: acs fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site test
 
 acs:
 	uv run --env-file .env python -m smm.ingest_acs
@@ -28,6 +28,24 @@ sanity:
 	uv run python -m smm.sanity_v1
 
 weekend2: ookla ookla-county score sanity
+
+# Site (needs Node 18 or newer). site-data writes the files the site reads;
+# commit them so GitHub can build the site without the pipeline.
+site-data:
+	uv run python -m smm.export_site
+
+# Made-up counties for checking page changes. Don't commit this output.
+site-sample:
+	uv run python -m smm.site_sample
+
+site-install:
+	cd site && npm ci
+
+site-dev:
+	cd site && npm run sources && npm run dev
+
+site:
+	cd site && npm run sources && npm run build
 
 test:
 	uv run pytest -q

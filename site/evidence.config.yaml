@@ -1,0 +1,24 @@
+# The site is served from https://<user>.github.io/starlink-market-model/ on GitHub Pages,
+# so every page and file lives under this base path. Change it if you host the site elsewhere.
+deployment:
+  basePath: /starlink-market-model
+
+appearance:
+  default: dark
+  switcher: true
+
+theme:
+  colorPalettes:
+    default:
+      light: ["#1d4ed8", "#38bdf8", "#cbd5e1", "#f1f5f9", "#f59e0b", "#0f766e"]
+      dark:  ["#3b82f6", "#7dd3fc", "#64748b", "#334155", "#fbbf24", "#2dd4bf"]
+  colorScales:
+    default:
+      light: ["#eff6ff", "#1e3a8a"]
+      dark:  ["#1e293b", "#93c5fd"]
+
+plugins:
+  components:
+    "@evidence-dev/core-components": {}
+  datasources:
+    "@evidence-dev/csv": {}

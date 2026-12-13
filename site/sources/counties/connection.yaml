@@ -1,0 +1,6 @@
+# county_score.csv is written by `make site-data` from the v1 score.
+# The type hint keeps the leading zero on FIPS codes such as 06037.
+name: counties
+type: csv
+options:
+  options: "types = {'county_fips': 'VARCHAR'}"

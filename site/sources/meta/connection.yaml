@@ -1,0 +1,3 @@
+# build_info.csv is written by `make site-data`: as-of dates and counts for the site.
+name: meta
+type: csv

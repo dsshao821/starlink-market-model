@@ -26,7 +26,7 @@ v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits f
 | --- | --- |
 | 1. Data in (FCC county summaries + ACS) | done |
 | 2. Speeds and v1 score | done |
-| 3. Ship v1 site | not started |
+| 3. Ship v1 site | site built, not published yet |
 | 4. MCP server | not started |
 | 5. Competitor layer | not started |
 | 6. Automation | not started |
@@ -50,6 +50,22 @@ make score                    # v1 score and tiers -> data/processed/county_scor
 make sanity                   # hard checks, then top 25, bottom 25 and counties you know
 make test
 ```
+
+### Site
+
+The v1 site is an [Evidence](https://github.com/evidence-dev/evidence) project in `site/`: a county map, the top 25, a page per county, the methodology and a short write-up. It needs Node 18 or newer.
+
+```bash
+make site-data                # export the score and county outlines into site/
+make site-install             # once
+make site-dev                 # preview at http://localhost:3000/starlink-market-model
+```
+
+`make site-data` writes `site/sources/counties/county_score.csv`, `site/sources/meta/build_info.csv` and `site/static/counties.geojson`. Commit those three files so GitHub can build the site without the pipeline. `make site-sample` writes made-up counties instead, for checking page changes; don't commit that output.
+
+GitHub Actions builds the site on every pull request and push to main (`.github/workflows/site.yml`). Publishing to GitHub Pages stays off until the repo variable `SITE_PUBLISH` is `true`.
+
+_Live site: not published yet._
 
 ## Data sources
 
@@ -88,7 +104,7 @@ Ookla tiles (about 610 m square) go to the county that contains their centre poi
 
 ## Attribution
 
-Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps was accessed on 13 December 2026 from [AWS](https://aws.amazon.com/marketplace/pp/prodview-breawk6ljkovm#resources). Based on this project's analysis of Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps for Q3 2026. Ookla trademarks used under license and reprinted with permission. Ookla data is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); tables derived from it in this repo (`ookla_county`, `county_score_v1`) are shared under the same license and for noncommercial use.
+Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps was accessed on 13 December 2026 from [AWS](https://aws.amazon.com/marketplace/pp/prodview-breawk6ljkovm#resources). Based on this project's analysis of Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps for Q3 2026. Ookla trademarks used under license and reprinted with permission. Ookla data is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); tables derived from it in this repo (`ookla_county`, `county_score_v1` and the site's `county_score.csv`) are shared under the same license and for noncommercial use.
 
 ## What I'd do with internal data
 
