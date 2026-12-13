@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RAW_FCC = ROOT / "data" / "raw" / "fcc"
 PROCESSED = ROOT / "data" / "processed"
 SQL = ROOT / "sql"
+CT_CROSSWALK = ROOT / "data" / "reference" / "ct_cou_to_cousub_crosswalk.txt"
 CONFIG = ROOT / "config" / "weights.yaml"
 
 

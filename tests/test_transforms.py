@@ -9,7 +9,7 @@ import pytest
 
 from smm.build_county_base import build, check_unique
 from smm.check_starlink_coverage import coverage_stats
-from smm.ingest_acs import to_parquet
+from smm.ingest_acs import ct_towns_to_old_counties, read_ct_crosswalk, replace_ct_regions, to_parquet
 from smm.load_fcc import register, starlink_provider_ids
 
 FIX = Path(__file__).parent / "fixtures"
@@ -90,3 +90,24 @@ def test_diagnose_unmatched_and_lowest(tmp_path):
 
     low = lowest_coverage(con, ["430076"], CFG["fcc"], n=2)
     assert low[0][0] in {"09001", "15005"} and low[0][4] is True  # no Starlink row, counted as 0
+
+
+def test_connecticut_rollup_to_old_counties():
+    xw = read_ct_crosswalk()
+    assert set(v for v in xw.values()) == {f"09{c}" for c in ("001", "003", "005", "007", "009", "011", "013", "015")}
+    header = ["NAME"] + ["B19013_001E", "B28002_001E", "B28002_002E", "B28002_009E", "B28002_010E", "B28002_013E"] + ["state", "county", "county subdivision"]
+    # Bridgeport and Easton are both Fairfield County towns in the Greater Bridgeport Planning Region (120)
+    towns = [header,
+        ["Bridgeport town", "60000", "1000", "800", "10", "5", "100", "09", "120", "08070"],
+        ["Easton town", "140000", "3000", "2900", "20", "10", "30", "09", "120", "23890"]]
+    old = ct_towns_to_old_counties(towns, xw)
+    assert old[1][-2:] == ["09", "001"] and old[1][0] == "Fairfield County, Connecticut"
+    assert old[1][2] == "4000"                       # households are summed
+    assert old[1][1] == str(round((60000 * 1000 + 140000 * 3000) / 4000))  # income is household-weighted
+    county_header = header[:-1]
+    rows = [county_header,
+            ["Greater Bridgeport Planning Region, Connecticut", "1", "4000", "3700", "30", "15", "130", "09", "120"],
+            ["Los Angeles County, California", "87760", "3400000", "3100000", "60000", "20000", "200000", "06", "037"]]
+    out = replace_ct_regions(rows, old)
+    fips = [r[-2] + r[-1] for r in out[1:]]
+    assert fips == ["06037", "09001"]                # the planning region row is gone

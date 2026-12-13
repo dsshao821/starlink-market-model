@@ -49,6 +49,12 @@ make test
 
 _Filled in as the model is built. Every weight lives in `config/weights.yaml`._
 
+### Known data issues
+
+- **Connecticut geography.** ACS 2020-2024 reports Connecticut as 9 planning regions, but the FCC still uses the 8 old counties. `make acs` pulls Connecticut at town level and rolls the towns up to the old counties with the Census crosswalk in `data/reference/`. Counts are summed and the ingest stops if households don't add up. Median income is the household-weighted average of town medians, so it is an approximation for those 8 counties.
+- **Three counties with ~1% Starlink coverage.** In the FCC provider summary, Starlink shows 0.97% in Beaver County, PA (42007), 1.28% in Westmoreland County, PA (42129) and 1.51% in Cecil County, MD (24015). These are not a scaling error: the file uses a 0-1 scale and the raw and scaled values match. They are outliers, since the next lowest county is Los Alamos, NM at 72.9%, and their neighbours (Allegheny, Washington, Harford) are at about 99.9%. Likely a reporting quirk in the FCC data, such as a partial filing, but unconfirmed. With 3 of 3,232 counties affected, the conclusion that Starlink coverage barely varies is unchanged. They are left as reported rather than corrected.
+- **Territories.** 11 FCC rows (American Samoa, Guam, Northern Mariana Islands, US Virgin Islands) have no ACS row because ACS is only pulled for states and DC. They are outside the model.
+
 ## What I'd do with internal data
 
 _Orders and churn from the CRM, real cell capacity, install lead times._
