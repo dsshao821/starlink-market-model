@@ -63,7 +63,14 @@ make site-dev                 # preview at http://localhost:3000/starlink-market
 
 `make site-data` writes `site/sources/counties/county_score.csv`, `site/sources/meta/build_info.csv` and `site/static/counties.geojson`. Commit those three files so GitHub can build the site without the pipeline. `make site-sample` writes made-up counties instead, for checking page changes; don't commit that output.
 
-GitHub Actions builds the site on every pull request and push to main (`.github/workflows/site.yml`). Publishing to GitHub Pages stays off until the repo variable `SITE_PUBLISH` is `true`.
+GitHub Actions builds the site on every pull request, manual run and push to main (`.github/workflows/site.yml`). Two repo variables (Settings > Secrets and variables > Actions > Variables) control publishing:
+
+| Variable | Value | Effect |
+| --- | --- | --- |
+| `SITE_PUBLISH` | `true` | A run on main deploys to GitHub Pages. Anything else: build only, never publish. |
+| `SITE_AUTO_DEPLOY` | `false` | A push to main does nothing. Publish by hand with Actions > site > Run workflow, or `gh workflow run site.yml`. Unset or `true`: every push to main builds and deploys. |
+
+Pull request builds always run, as a check.
 
 **Live site:** https://dsshao821.github.io/starlink-market-model/
 
