@@ -83,6 +83,12 @@ class AreaError(ValueError):
     """An input the model can't answer, with a message meant for whoever asked."""
 
 
+def _echo(value, limit: int = 60) -> str:
+    """Quote what the caller typed in an error message, cut short so a huge input isn't repeated back."""
+    s = " ".join(str(value).split())
+    return f"'{s[:limit]}...'" if len(s) > limit else f"'{s}'"
+
+
 @dataclass
 class Model:
     con: duckdb.DuckDBPyConnection
@@ -133,7 +139,7 @@ class Model:
         for code, name in self.state_names.items():
             if name.lower() == s.lower():
                 return code
-        raise AreaError(f"Unknown state '{state}'. Use a 2-letter code such as TX or a name such as Texas.")
+        raise AreaError(f"Unknown state {_echo(state)}. Use a 2-letter code such as TX or a name such as Texas.")
 
     def tier_name(self, tier: str | None) -> str | None:
         if tier is None or not str(tier).strip():
@@ -143,7 +149,7 @@ class Model:
             return "Hold"
         if key in TIER_ALIASES:
             return TIER_ALIASES[key]
-        raise AreaError(f"Unknown tier '{tier}'. Use Push, Grow or Low priority.")
+        raise AreaError(f"Unknown tier {_echo(tier)}. Use Push, Grow or Low priority.")
 
     def resolve(self, area: str) -> str:
         """FIPS code or a county name ('Kern County, CA', 'Kern, California', 'Kern') -> FIPS."""
@@ -157,12 +163,19 @@ class Model:
             raise AreaError("Give a county FIPS code (such as 06037) or a name (such as Kern County, CA).")
         name, _, st = a.rpartition(",") if "," in a else (a, "", "")
         state = self.state_code(st) if st.strip() else None
-        base = re.sub(r"\s+(county|parish|borough|census area|city and borough|municipality|municipio)$",
-                      "", name.strip(), flags=re.I)
-        params = [base.lower()]
+        unit = r"\s+(county|parish|borough|census area|city and borough|municipality|municipio)$"
+        base = re.sub(unit, "", name.strip(), flags=re.I)
+        said_unit = base.lower() != name.strip().lower() or bool(re.search(r"\s+city$", name.strip(), flags=re.I))
+        # Independent cities (Baltimore city, Richmond city, St. Louis city, ...) are separate rows from the
+        # county of the same name and keep "city" in their name. If the caller didn't say county or city, both
+        # are candidates, so "Baltimore, MD" asks which one instead of quietly picking the county.
+        names = [base.lower()] if said_unit else [base.lower(), base.lower() + " city"]
+        params = list(names)
+        marks = ", ".join("?" for _ in names)
         sql = ("SELECT county_fips, county_name FROM county WHERE "
                "lower(regexp_replace(split_part(county_name, ', ', 1), "
-               "'\\s+(County|Parish|Borough|Census Area|City and Borough|Municipality|Municipio)$', '')) = ?")
+               "'\\s+(County|Parish|Borough|Census Area|City and Borough|Municipality|Municipio)$', '')) "
+               f"IN ({marks})")
         if state:
             sql += " AND state = ?"
             params.append(state)
@@ -170,10 +183,12 @@ class Model:
         if len(hits) == 1:
             return hits[0][0]
         if not hits:
-            raise AreaError(f"No county matches '{area}'. Try the FIPS code or 'Name County, ST'.")
+            raise AreaError(f"No county matches {_echo(area)}. Try the FIPS code or 'Name County, ST'.")
         listed = "; ".join(f"{f} {n}" for f, n in hits[:12])
         more = f" and {len(hits) - 12} more" if len(hits) > 12 else ""
-        raise AreaError(f"'{area}' matches {len(hits)} counties: {listed}{more}. Add the state or use the FIPS code.")
+        fix = ("Add 'County' or 'city' to the name, or use the FIPS code." if state
+               else "Add the state or use the FIPS code.")
+        raise AreaError(f"{_echo(area)} matches {len(hits)} counties: {listed}{more}. {fix}")
 
     def county(self, fips: str) -> dict:
         cols = ", ".join(COUNTY_COLUMNS)

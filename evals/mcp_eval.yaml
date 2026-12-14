@@ -92,6 +92,7 @@
   expect:
     - {path: counties, equals: 3221}
     - {path: scored, equals: 3220}
+    - {path: "sources[0].as_of", equals: "2026-06-30"}
     - {path: "sources[1].as_of", equals: "2020-2024 5-year"}
     - {path: "sources[2].as_of", equals: "2026 Q3"}
     - {path: "tiers.Push", equals: 657}
@@ -115,6 +116,26 @@
   call: {tool: explain_area, args: {area: "Washington County"}}
   expect:
     - {error_contains: "Add the state"}
+
+- id: city-or-county
+  question: Where does Baltimore, MD rank?
+  call: {tool: explain_area, args: {area: "Baltimore, MD"}}
+  expect:
+    - {error_contains: "Baltimore city"}
+    - {error_contains: "Baltimore County"}
+
+- id: independent-city
+  question: Where does Richmond city, Virginia rank?
+  call: {tool: explain_area, args: {area: "Richmond city, VA"}}
+  expect:
+    - {path: county_fips, equals: "51760"}
+    - {path: national_rank, equals: 2667}
+
+- id: too-many-requested
+  question: Give me the top 100 counties.
+  call: {tool: top_markets, args: {n: 100}}
+  expect:
+    - {error_contains: "between 1 and 50"}
 
 - id: parish-name
   question: Where does Lincoln Parish, Louisiana rank?

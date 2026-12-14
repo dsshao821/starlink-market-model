@@ -29,10 +29,33 @@ def test_resolve_accepts_fips_and_names(m):
     ("Washington County", "Add the state"),
     ("Nowhere County, TX", "No county matches"),
     ("Kern County, ZZ", "Unknown state"),
+    ("Baltimore, MD", "Add 'County' or 'city'"),      # Baltimore County and Baltimore city
+    ("Fairfax, VA", "Add 'County' or 'city'"),
 ])
 def test_resolve_errors(m, bad, msg):
     with pytest.raises(AreaError, match=msg):
         m.resolve(bad)
+
+
+def test_independent_cities_are_not_hidden_by_the_county(m):
+    assert m.resolve("Baltimore County, MD") == "24005"
+    assert m.resolve("Baltimore city, MD") == "24510"
+    assert m.resolve("Richmond city, Virginia") == "51760"
+    assert m.resolve("St. Louis city, MO") == "29510"
+    assert m.resolve("Carson, NV") == "32510"              # only Carson City exists, so no question to ask
+    assert m.resolve("Charles City, VA") == "51036"        # a county whose name ends in "City"
+    # the same pairs exist in the data, so the ambiguity is real and not an artifact of the name matcher
+    for name in ("Baltimore", "Richmond", "St. Louis", "Fairfax", "Franklin", "Roanoke"):
+        with pytest.raises(AreaError, match="matches 2 counties"):
+            m.resolve(f"{name}, {'MD' if name == 'Baltimore' else 'MO' if name == 'St. Louis' else 'VA'}")
+
+
+def test_errors_do_not_repeat_a_huge_input(m):
+    for call in (lambda: m.resolve("A" * 5000), lambda: m.top_markets(state="B" * 5000),
+                 lambda: m.top_markets(tier="C" * 5000)):
+        with pytest.raises(AreaError) as e:
+            call()
+        assert len(str(e.value)) < 250 and "..." in str(e.value)
 
 
 def test_top_markets_filters_and_order(m):
@@ -112,6 +135,32 @@ def test_server_lists_four_read_only_tools_and_two_resources(m):
     assert sorted(t.name for t in tools) == ["compare_areas", "data_freshness", "explain_area", "top_markets"]
     assert all(t.annotations.read_only_hint for t in tools)
     assert sorted(str(r.uri) for r in resources) == ["smm://data-dictionary", "smm://methodology"]
+
+
+def test_argument_limits_are_in_the_schema_but_errors_are_plain(m):
+    server = build_server(m)
+
+    async def go():
+        tools = {t.name: t for t in await server.list_tools()}
+        errors = []
+        for tool, args in (("top_markets", {"n": 0}), ("top_markets", {"n": 99}), ("compare_areas", {"areas": ["06037"]})):
+            try:
+                await server.call_tool(tool, args)
+            except Exception as exc:  # noqa: BLE001 - the SDK wraps tool errors; we only read the text
+                errors.append(str(exc))
+        return tools, errors
+
+    tools, errors = anyio.run(go)
+    n = tools["top_markets"].input_schema["properties"]["n"]
+    areas = tools["compare_areas"].input_schema["properties"]["areas"]
+    assert (n["minimum"], n["maximum"]) == (1, 50) and (areas["minItems"], areas["maxItems"]) == (2, 5)
+    assert len(errors) == 3
+    assert all("validation error" not in e and "pydantic" not in e for e in errors)
+    assert "between 1 and 50" in errors[0] and "between 1 and 50" in errors[1] and "between 2 and 5" in errors[2]
+
+
+def test_freshness_reports_the_fcc_date(m):
+    assert m.data_freshness()["sources"][0]["as_of"] == "2026-06-30"
 
 
 def test_eval_path_selector():

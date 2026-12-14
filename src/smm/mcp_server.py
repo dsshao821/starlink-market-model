@@ -59,7 +59,9 @@ def build_server(model: Model | None = None) -> MCPServer:
     def top_markets(
         state: Annotated[str | None, Field(description="2-letter code (TX) or state name (Texas). Omit for the whole US.")] = None,
         tier: Annotated[str | None, Field(description="Push, Grow or Low priority. Omit for all tiers.")] = None,
-        n: Annotated[int, Field(ge=1, le=50, description="How many counties to return, 1 to 50.")] = 10,
+        # The 1 to 50 limit is in the schema for clients, but checked in mcp_data so the error is plain English.
+        n: Annotated[int, Field(description="How many counties to return, 1 to 50.",
+                                json_schema_extra={"minimum": 1, "maximum": 50})] = 10,
     ) -> dict[str, Any]:
         """Top-scoring counties, optionally in one state and one tier, with score and a one-line reason.
         Returns how many counties match in total, so "which Texas counties are Push?" can be answered
@@ -78,8 +80,8 @@ def build_server(model: Model | None = None) -> MCPServer:
     @server.tool(annotations=READ_ONLY)
     @friendly
     def compare_areas(
-        areas: Annotated[list[str], Field(min_length=2, max_length=5,
-                                          description="2 to 5 counties, each a FIPS code or a name such as King County, WA.")],
+        areas: Annotated[list[str], Field(description="2 to 5 counties, each a FIPS code or a name such as King County, WA.",
+                                          json_schema_extra={"minItems": 2, "maxItems": 5})],
     ) -> dict[str, Any]:
         """Two to five counties side by side: tier, rank, score, fit, the input percentiles and raw values."""
         return m.compare_areas(areas)
