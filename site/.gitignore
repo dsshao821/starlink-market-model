@@ -7,3 +7,4 @@ static/data
 *.options.yaml
 .env
 .DS_Store
+.evidence/customization/.profile.json
