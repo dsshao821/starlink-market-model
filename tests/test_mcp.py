@@ -21,6 +21,8 @@ def test_resolve_accepts_fips_and_names(m):
     assert m.resolve("Kern County, CA") == "06029"
     assert m.resolve("kern, california") == "06029"
     assert m.resolve("Lincoln Parish, LA") == "22061"
+    for dc in ("Washington, DC", "Washington D.C.", "DC", "District of Columbia"):
+        assert m.resolve(dc) == "11001"
     assert m.resolve("Matanuska-Susitna Borough, AK") == "02170"
 
 

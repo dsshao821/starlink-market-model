@@ -79,6 +79,9 @@ DATA_DICTIONARY = {
 }
 
 
+DC_ALIASES = {"washingtondc", "dc", "districtofcolumbia", "washingtondistrictofcolumbia"}
+
+
 class AreaError(ValueError):
     """An input the model can't answer, with a message meant for whoever asked."""
 
@@ -167,6 +170,8 @@ class Model:
             raise AreaError(f"No county with FIPS {fips} in the model. FIPS codes are 5 digits, such as 06037.")
         if not a:
             raise AreaError("Give a county FIPS code (such as 06037) or a name (such as Kern County, CA).")
+        if re.sub(r"[\s.,]", "", a).lower() in DC_ALIASES:      # DC's one county is "District of Columbia"
+            a = "District of Columbia, DC"
         name, _, st = a.rpartition(",") if "," in a else (a, "", "")
         state = self.state_code(st) if st.strip() else None
         unit = r"\s+(county|parish|borough|census area|city and borough|municipality|municipio)$"
