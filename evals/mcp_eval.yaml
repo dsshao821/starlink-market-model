@@ -117,6 +117,14 @@
   expect:
     - {error_contains: "Add the state"}
 
+- id: tier-rule-as-data
+  question: What exactly does Los Angeles County need to be Push?
+  call: {tool: explain_area, args: {area: "06037"}}
+  expect:
+    - {path: tier_rule.rule, equals: push}
+    - {path: tier_rule.needs.score_pct_min, equals: 0.75}
+    - {path: why_this_tier, contains: "top 25%"}
+
 - id: city-or-county
   question: Where does Baltimore, MD rank?
   call: {tool: explain_area, args: {area: "Baltimore, MD"}}

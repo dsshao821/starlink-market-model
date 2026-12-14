@@ -1,2 +1,2 @@
-built_on,acs_vintage,ookla_quarter,fcc_as_of,counties,scored,push,grow,low_priority,insufficient,w_need,w_ability,w_headroom,urban_weight,income_floor
-2026-12-13,2020-2024 5-year,2026 Q3,2026-06-30,3221,3220,657,988,1575,1,0.45,0.3,0.25,0.25,40000
+built_on,acs_vintage,ookla_quarter,fcc_as_of,counties,scored,push,grow,low_priority,insufficient,w_need,w_ability,w_headroom,urban_weight,income_floor,rank_floor,push_min_score_pct,push_min_fit_pct,grow_min_score_pct,grow_min_fit_pct,grow_any_size_fit_pct
+2026-12-13,2020-2024 5-year,2026 Q3,2026-06-30,3221,3220,657,988,1575,1,0.45,0.3,0.25,0.25,40000,0.01,0.75,0.5,0.5,0.25,0.75

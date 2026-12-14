@@ -159,6 +159,43 @@ def test_argument_limits_are_in_the_schema_but_errors_are_plain(m):
     assert "between 1 and 50" in errors[0] and "between 1 and 50" in errors[1] and "between 2 and 5" in errors[2]
 
 
+def test_tiers_rederive_from_the_exported_rules(m):
+    """The thresholds in build_info are the ones the tiers in the data were made with."""
+    t, floor = m.tier_rules(), float(m.info["income_floor"])
+    # percentiles are rounded to 3 decimals, so a county sitting on a cutoff may differ; those carry a note
+    near = " AND ".join(f"abs({col} - {v}) >= 0.0005 + 1e-9" for col in ("score_pct", "fit_pct") for v in t.values())
+    bad = m.con.execute(f"""
+        SELECT count(*) FROM county WHERE score_rank IS NOT NULL AND ({near}) AND tier <> CASE
+          WHEN median_hh_income < {floor} THEN 'Low priority'
+          WHEN score_pct >= {t['push_min_score_pct']} AND fit_pct >= {t['push_min_fit_pct']} THEN 'Push'
+          WHEN score_pct >= {t['grow_min_score_pct']} AND fit_pct >= {t['grow_min_fit_pct']} THEN 'Grow'
+          WHEN fit_pct >= {t['grow_any_size_fit_pct']} THEN 'Grow'
+          ELSE 'Low priority' END""").fetchone()[0]
+    assert bad == 0
+    assert "cutoff" in m.explain_area("20027")["tier_rule"]["note"]    # Clay County, KS: fit 0.75, Low priority
+
+
+def test_tier_text_follows_the_thresholds(m):
+    from smm import mcp_data
+    rules = {"push_min_score_pct": 0.9, "push_min_fit_pct": 0.6, "grow_min_score_pct": 0.4,
+             "grow_min_fit_pct": 0.2, "grow_any_size_fit_pct": 0.8}
+    c = {"score_pct": 0.95, "fit_pct": 0.7, "median_hh_income": 90000, "tier": "Push"}
+    assert "top 10%" in mcp_data._tier_why(c, 40000, rules) and "top 40%" in mcp_data._tier_why(c, 40000, rules)
+    assert mcp_data._tier_rule(c, 40000, rules)["needs"] == {"score_pct_min": 0.9, "fit_pct_min": 0.6}
+    grow = {**c, "tier": "Grow", "score_pct": 0.5, "fit_pct": 0.3}
+    assert "out of the bottom 20%" in mcp_data._tier_why(grow, 40000, rules)
+    any_size = {**c, "tier": "Grow", "score_pct": 0.1, "fit_pct": 0.85}
+    assert mcp_data._tier_rule(any_size, 40000, rules)["rule"] == "grow_any_size"
+    assert "top 20%" in mcp_data._tier_why(any_size, 40000, rules)
+
+
+def test_explain_returns_the_tier_rule_and_matching_text(m):
+    for area in ("06037", "53047", "Mingo County, WV", "Lincoln Parish, LA"):
+        out = m.explain_area(area)
+        assert out["tier_rule"]["tier"] == out["tier"] and "county" in out["tier_rule"]
+    assert m.explain_area("53047")["tier_rule"]["rule"] == "none_met" or m.explain_area("53047")["tier"] != "Low priority"
+
+
 def test_freshness_reports_the_fcc_date(m):
     assert m.data_freshness()["sources"][0]["as_of"] == "2026-06-30"
 

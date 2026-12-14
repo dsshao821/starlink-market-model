@@ -130,6 +130,12 @@ class Model:
         total = sum(w.values())
         return {k: v / total for k, v in w.items()}
 
+    def tier_rules(self) -> dict:
+        """The tier thresholds this build was made with (from build_info, not today's config)."""
+        keys = ("push_min_score_pct", "push_min_fit_pct", "grow_min_score_pct", "grow_min_fit_pct",
+                "grow_any_size_fit_pct")
+        return {k: float(self.info[k]) for k in keys}
+
     def state_code(self, state: str | None) -> str | None:
         if state is None or not str(state).strip():
             return None
@@ -240,8 +246,8 @@ class Model:
             out["note"] = "This county is not scored because an input is missing, so it has no rank or tier."
             return out
         w = self.weights()
-        s, tiers = self.cfg["score_v1"], self.cfg["tiers"]
         floor = float(self.info["income_floor"])
+        rank_floor = float(self.info["rank_floor"])
         raw = {
             "need": {"share_without_terrestrial_100_20": _r(1 - c["share_terrestrial_100_20"], 4),
                      "median_ookla_down_mbps": c["median_down_mbps"], "ookla_tests": c["ookla_tests"],
@@ -252,7 +258,7 @@ class Model:
         }
         inputs = []
         for key, pcol, _, label in INPUTS:
-            p = max(float(c[pcol]), float(s["rank_floor"]))
+            p = max(float(c[pcol]), rank_floor)
             effect = (p / 0.5) ** w[key]          # fit relative to a county at the median on this input
             inputs.append({
                 "input": label, "percentile": c[pcol], "weight": round(w[key], 3), "raw": raw[key],
@@ -270,7 +276,8 @@ class Model:
                             "urban_weight": float(self.info["urban_weight"])},
             "fit": c["fit"], "fit_pct": c["fit_pct"], "score_pct": c["score_pct"],
             "inputs": inputs,
-            "why_this_tier": _tier_why(c, floor, tiers),
+            "why_this_tier": _tier_why(c, floor, self.tier_rules()),
+            "tier_rule": _tier_rule(c, floor, self.tier_rules()),
         })
         return out
 
@@ -356,17 +363,63 @@ def _r(v, digits):
     return None if v is None or (isinstance(v, float) and math.isnan(v)) else round(float(v), digits)
 
 
+def _top(p: float) -> str:
+    """0.75 -> 'top 25%'."""
+    return f"top {round((1 - p) * 100):g}%"
+
+
+def _out_of_bottom(p: float) -> str:
+    """0.25 -> 'out of the bottom 25%'."""
+    return f"out of the bottom {round(p * 100):g}%"
+
+
 def _tier_why(c: dict, floor: float, t: dict) -> str:
     sp, fp = c["score_pct"], c["fit_pct"]
     pos = f"score percentile {sp:.2f}, fit percentile {fp:.2f}"
+    push = f"Push needs a score in the {_top(t['push_min_score_pct'])} and a fit in the {_top(t['push_min_fit_pct'])}"
     if c["median_hh_income"] < floor:
         return f"Low priority because median income (${c['median_hh_income']:,}) is under ${floor:,.0f}."
     if c["tier"] == "Push":
-        return (f"Push: score in the top quarter (>= {t['push_min_score_pct']}) and fit in the top half "
-                f"(>= {t['push_min_fit_pct']}); {pos}.")
+        return (f"Push: score in the {_top(t['push_min_score_pct'])} (>= {t['push_min_score_pct']}) and fit in the "
+                f"{_top(t['push_min_fit_pct'])} (>= {t['push_min_fit_pct']}); {pos}.")
     if c["tier"] == "Grow":
         if sp >= t["grow_min_score_pct"] and fp >= t["grow_min_fit_pct"]:
-            return (f"Grow: score in the top half and fit out of the bottom quarter (Push needs a top-quarter "
-                    f"score and a top-half fit); {pos}.")
-        return f"Grow: fit in the top quarter (>= {t['grow_any_size_fit_pct']}) at a smaller market size; {pos}."
-    return f"Low priority: doesn't meet the Push or Grow rules; {pos}."
+            return (f"Grow: score in the {_top(t['grow_min_score_pct'])} and fit {_out_of_bottom(t['grow_min_fit_pct'])} "
+                    f"({push}); {pos}.")
+        return (f"Grow: fit in the {_top(t['grow_any_size_fit_pct'])} (>= {t['grow_any_size_fit_pct']}) at a smaller "
+                f"market size; {pos}.")
+    return f"Low priority: doesn't meet the Push or Grow rules ({push}); {pos}."
+
+
+def _tier_rule(c: dict, floor: float, t: dict) -> dict:
+    """The rule that decided the tier, as numbers a client can quote, next to the county's own values."""
+    out = _tier_rule_core(c, floor, t)
+    # Percentiles are published to 3 decimals but tiers were decided on the unrounded values.
+    cuts = [v for k, v in t.items()]
+    if any(abs(c[col] - cut) < 0.0005 + 1e-9 for col in ("score_pct", "fit_pct") for cut in cuts):
+        out["note"] = ("This county sits on a cutoff. Percentiles are rounded to 3 decimals here, so a value "
+                       "shown equal to the cutoff may be just under it.")
+    return out
+
+
+def _tier_rule_core(c: dict, floor: float, t: dict) -> dict:
+    sp, fp = c["score_pct"], c["fit_pct"]
+    county = {"score_pct": sp, "fit_pct": fp, "median_hh_income": c["median_hh_income"]}
+    if c["median_hh_income"] < floor:
+        return {"tier": c["tier"], "rule": "income_floor", "needs": {"median_hh_income_min": floor}, "county": county}
+    if c["tier"] == "Push":
+        return {"tier": "Push", "rule": "push",
+                "needs": {"score_pct_min": t["push_min_score_pct"], "fit_pct_min": t["push_min_fit_pct"]},
+                "county": county}
+    if c["tier"] == "Grow":
+        if sp >= t["grow_min_score_pct"] and fp >= t["grow_min_fit_pct"]:
+            return {"tier": "Grow", "rule": "grow_by_size",
+                    "needs": {"score_pct_min": t["grow_min_score_pct"], "fit_pct_min": t["grow_min_fit_pct"]},
+                    "county": county}
+        return {"tier": "Grow", "rule": "grow_any_size", "needs": {"fit_pct_min": t["grow_any_size_fit_pct"]},
+                "county": county}
+    return {"tier": c["tier"], "rule": "none_met",
+            "needs": {"push": {"score_pct_min": t["push_min_score_pct"], "fit_pct_min": t["push_min_fit_pct"]},
+                      "grow_by_size": {"score_pct_min": t["grow_min_score_pct"], "fit_pct_min": t["grow_min_fit_pct"]},
+                      "grow_any_size": {"fit_pct_min": t["grow_any_size_fit_pct"]}},
+            "county": county}

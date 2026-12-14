@@ -168,6 +168,13 @@ def build_info(rows: list[dict], cfg: dict, today: dt.date) -> list[dict]:
         "w_headroom": s["weights"]["headroom"],
         "urban_weight": s["urban_weight"],
         "income_floor": s["income_floor_usd"],
+        "rank_floor": s["rank_floor"],
+        # tier rules as used for this build, so anything reading the CSV explains the tiers the data has
+        "push_min_score_pct": cfg["tiers"]["push_min_score_pct"],
+        "push_min_fit_pct": cfg["tiers"]["push_min_fit_pct"],
+        "grow_min_score_pct": cfg["tiers"]["grow_min_score_pct"],
+        "grow_min_fit_pct": cfg["tiers"]["grow_min_fit_pct"],
+        "grow_any_size_fit_pct": cfg["tiers"]["grow_any_size_fit_pct"],
     }]
 
 
