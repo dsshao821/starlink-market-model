@@ -73,4 +73,4 @@ Ranked by score, which is the number of households without terrestrial 100/20 Mb
 
 [All counties](/counties) · [Methodology](/methodology) · [Write-up](/write-up)
 
-<small>Data as of <Value data={info} column=built_on />: FCC National Broadband Map, Census ACS <Value data={info} column=acs_vintage />, Ookla fixed tiles <Value data={info} column=ookla_quarter />. Speedtest® by Ookla® data is used under CC BY-NC-SA 4.0; see [Methodology](/methodology#sources-and-licenses).</small>
+<small>Data as of <Value data={info} column=built_on />: FCC National Broadband Map, Census ACS <Value data={info} column=acs_vintage />, Ookla fixed tiles <Value data={info} column=ookla_quarter />. Speedtest® by Ookla® data is used under CC BY-NC-SA 4.0; see <a href="/methodology#sources-and-licenses">Methodology</a>.</small>
