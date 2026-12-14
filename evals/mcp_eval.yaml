@@ -1,0 +1,124 @@
+# MCP eval: plain-English questions, the tool call that should answer each one, and what the
+# answer must contain. `make eval` starts the server over stdio, makes every call and checks it.
+# CI runs it on every pull request against the committed site data (the real build).
+#
+# Expected values come from the build of 2026-12-13. When you rebuild with new data
+# (make score && make site-data), facts like ranks and counts can move: rerun `make eval`, check
+# each failure is a real change and not a bug, then update the number here in the same commit.
+#
+# Checks (path is dotted; [0] picks an item, [*] every item, [input=Need] the first item whose
+# field matches):
+#   equals, all_equal, length, at_least, at_most, contains, sorted (desc|asc)
+#   error_contains   the call must fail with a message containing this text
+
+- id: national-top
+  question: Which county ranks first in the US?
+  call: {tool: top_markets, args: {n: 1}}
+  expect:
+    - {path: "counties[0].county_fips", equals: "06037"}
+    - {path: "counties[0].tier", equals: Push}
+
+- id: texas-push
+  question: Which Texas counties are Push tier?
+  call: {tool: top_markets, args: {state: Texas, tier: Push, n: 50}}
+  expect:
+    - {path: total_matching, equals: 22}
+    - {path: counties, length: 22}
+    - {path: "counties[*].state", all_equal: TX}
+    - {path: "counties[*].tier", all_equal: Push}
+    - {path: "counties[*].score", sorted: desc}
+    - {path: "counties[0].county_fips", equals: "48113"}   # Dallas
+
+- id: washington-grow
+  question: What are the top 5 Grow counties in Washington state?
+  call: {tool: top_markets, args: {state: WA, tier: grow, n: 5}}
+  expect:
+    - {path: total_matching, equals: 9}
+    - {path: counties, length: 5}
+    - {path: "counties[*].tier", all_equal: Grow}
+    - {path: "counties[0].county_fips", equals: "53039"}   # Klickitat
+    - {path: note, contains: "top 5 of 9"}
+
+- id: why-los-angeles
+  question: Why is Los Angeles County a Push market when it is so well served?
+  call: {tool: explain_area, args: {area: "Los Angeles County, CA"}}
+  expect:
+    - {path: county_fips, equals: "06037"}
+    - {path: national_rank, equals: 1}
+    - {path: tier, equals: Push}
+    - {path: "inputs[input=Need].effect_on_fit", at_most: 0.99}       # need pulls fit down
+    - {path: "market_size.percentile", equals: 1.0}                  # the market is the largest
+    - {path: why_this_tier, contains: "Push"}
+
+- id: why-okanogan-low
+  question: Okanogan County, WA has high need. Why is it only Low priority?
+  call: {tool: explain_area, args: {area: "53047"}}
+  expect:
+    - {path: tier, equals: "Low priority"}
+    - {path: "inputs[input=Need].percentile", at_least: 0.9}
+    - {path: "inputs[input=Headroom].percentile", at_most: 0.05}     # satellite already common
+    - {path: "inputs[input=Headroom].effect_on_fit", at_most: 0.5}
+
+- id: name-lookup-borough
+  question: Explain Matanuska-Susitna Borough in Alaska.
+  call: {tool: explain_area, args: {area: "Matanuska-Susitna Borough, Alaska"}}
+  expect:
+    - {path: county_fips, equals: "02170"}
+    - {path: national_rank, equals: 2}
+    - {path: state_rank, equals: 1}
+
+- id: income-floor
+  question: Mingo County, WV has strong need. Why isn't it a target?
+  call: {tool: explain_area, args: {area: "Mingo County, WV"}}
+  expect:
+    - {path: county_fips, equals: "54059"}
+    - {path: tier, equals: "Low priority"}
+    - {path: "inputs[input=Ability to pay].raw.below_income_floor", equals: true}
+    - {path: why_this_tier, contains: "under $40,000"}
+
+- id: compare-washington
+  question: Compare King County and Okanogan County in Washington.
+  call: {tool: compare_areas, args: {areas: ["King County, WA", "Okanogan County, WA"]}}
+  expect:
+    - {path: counties, length: 2}
+    - {path: "counties[0].county_fips", equals: "53033"}
+    - {path: "counties[1].tier", equals: "Low priority"}
+    - {path: "highest_score.county_fips", equals: "53033"}
+    - {path: "strongest_by_input.Need", equals: "53047"}
+
+- id: freshness
+  question: How current is the data behind the model?
+  call: {tool: data_freshness, args: {}}
+  expect:
+    - {path: counties, equals: 3221}
+    - {path: scored, equals: 3220}
+    - {path: "sources[1].as_of", equals: "2020-2024 5-year"}
+    - {path: "sources[2].as_of", equals: "2026 Q3"}
+    - {path: "tiers.Push", equals: 657}
+
+- id: no-hold-yet
+  question: Which counties are Hold tier?
+  call: {tool: top_markets, args: {tier: Hold}}
+  expect:
+    - {path: counties, length: 0}
+    - {path: note, contains: "capacity model"}
+
+- id: not-scored
+  question: Is De Baca County, New Mexico scored?
+  call: {tool: explain_area, args: {area: "De Baca County, NM"}}
+  expect:
+    - {path: tier, equals: "Insufficient data"}
+    - {path: reason, contains: "income"}
+
+- id: ambiguous-name
+  question: Tell me about Washington County.
+  call: {tool: explain_area, args: {area: "Washington County"}}
+  expect:
+    - {error_contains: "Add the state"}
+
+- id: parish-name
+  question: Where does Lincoln Parish, Louisiana rank?
+  call: {tool: explain_area, args: {area: "Lincoln Parish, LA"}}
+  expect:
+    - {path: county_fips, equals: "22061"}
+    - {path: national_rank, equals: 779}

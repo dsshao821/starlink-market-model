@@ -27,7 +27,7 @@ v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits f
 | 1. Data in (FCC county summaries + ACS) | done |
 | 2. Speeds and v1 score | done |
 | 3. Ship v1 site | done |
-| 4. MCP server | not started |
+| 4. MCP server | in progress |
 | 5. Competitor layer | not started |
 | 6. Automation | not started |
 | 7. Capacity model | not started |
@@ -49,6 +49,7 @@ make ookla-county             # assign tiles to counties -> data/processed/ookla
 make score                    # v1 score and tiers -> data/processed/county_score_v1.parquet
 make sanity                   # hard checks, then top 25, bottom 25 and counties you know
 make test
+make eval                     # ask the MCP server the questions in evals/mcp_eval.yaml
 ```
 
 ### Site
@@ -66,6 +67,33 @@ make site-dev                 # preview at http://localhost:3000/starlink-market
 GitHub Actions builds the site on every pull request and push to main (`.github/workflows/site.yml`). Publishing to GitHub Pages stays off until the repo variable `SITE_PUBLISH` is `true`.
 
 **Live site:** https://dsshao821.github.io/starlink-market-model/
+
+## Ask it questions (MCP server)
+
+A small, read-only [MCP](https://modelcontextprotocol.io) server lets Claude (or any MCP client) answer questions from the model, such as "Which Texas counties are Push tier?" or "Why is Okanogan County, WA only Low priority?". It reads the same committed files the site is built from, so it works right after cloning, with no pipeline run and no API keys.
+
+<!-- demo GIF: docs/mcp-demo.gif -->
+
+| Tool | Input | Returns |
+| --- | --- | --- |
+| `top_markets` | state, tier, n (all optional) | ranked counties with score and a one-line reason, plus how many match |
+| `explain_area` | county FIPS or name (`06037`, `Kern County, CA`) | each input's raw value, percentile, weight and how much it raised or lowered fit; market size; the tier rule it met |
+| `compare_areas` | 2 to 5 counties | side by side: tier, rank, score and inputs |
+| `data_freshness` | none | build date, as-of date and county counts per source |
+
+Two resources go with them: `smm://methodology` (the site's methodology page with this build's weights) and `smm://data-dictionary`. Every tool runs a fixed, parameterized DuckDB query; there is no free-form SQL tool.
+
+**Claude Desktop.** Install [uv](https://docs.astral.sh/uv/), clone the repo, run `uv sync` once, then add this to `claude_desktop_config.json` (Settings > Developer > Edit Config) and restart Claude Desktop:
+
+```json
+{"mcpServers": {"starlink-market-model": {"command": "uv", "args": ["--directory", "/absolute/path/to/starlink-market-model", "run", "smm-mcp"]}}}
+```
+
+If Claude Desktop can't find `uv`, put its full path (from `which uv`) in `command`.
+
+**Claude Code.** From the repo folder: `claude mcp add starlink-market-model -- uv --directory "$PWD" run smm-mcp`
+
+**Eval.** `evals/mcp_eval.yaml` holds 13 plain-English questions, the tool call that should answer each and what the answer must contain. `make eval` starts the server over stdio, the way Claude Desktop does, and checks every answer. GitHub Actions runs it with the unit tests on every pull request (`.github/workflows/tests.yml`). The expected numbers are from the current build, so after a rebuild, rerun `make eval` and update any number that moved for a real reason.
 
 ## Data sources
 

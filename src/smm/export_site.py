@@ -156,6 +156,7 @@ def build_info(rows: list[dict], cfg: dict, today: dt.date) -> list[dict]:
         "built_on": today.isoformat(),
         "acs_vintage": f"{acs - 4}-{acs} 5-year",
         "ookla_quarter": f"{o['year']} Q{o['quarter']}",
+        "fcc_as_of": str(cfg["fcc"].get("as_of") or ""),
         "counties": len(rows),
         "scored": len(rows) - tiers.get("Insufficient data", 0),
         "push": tiers.get("Push", 0),
