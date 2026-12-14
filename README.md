@@ -26,7 +26,7 @@ v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits f
 | --- | --- |
 | 1. Data in (FCC county summaries + ACS) | done |
 | 2. Speeds and v1 score | done |
-| 3. Ship v1 site | site built, not published yet |
+| 3. Ship v1 site | done |
 | 4. MCP server | not started |
 | 5. Competitor layer | not started |
 | 6. Automation | not started |
@@ -65,7 +65,7 @@ make site-dev                 # preview at http://localhost:3000/starlink-market
 
 GitHub Actions builds the site on every pull request and push to main (`.github/workflows/site.yml`). Publishing to GitHub Pages stays off until the repo variable `SITE_PUBLISH` is `true`.
 
-_Live site: not published yet._
+**Live site:** https://dsshao821.github.io/starlink-market-model/
 
 ## Data sources
 
@@ -105,6 +105,10 @@ Ookla tiles (about 610 m square) go to the county that contains their centre poi
 ## Attribution
 
 Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps was accessed on 13 December 2026 from [AWS](https://aws.amazon.com/marketplace/pp/prodview-breawk6ljkovm#resources). Based on this project's analysis of Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps for Q3 2026. Ookla trademarks used under license and reprinted with permission. Ookla data is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); tables derived from it in this repo (`ookla_county`, `county_score_v1` and the site's `county_score.csv`) are shared under the same license and for noncommercial use.
+
+## License
+
+Code is under the [MIT License](LICENSE). Data derived from Ookla, including the site's `county_score.csv` and the scores shown on the site, is under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for noncommercial use only. See [DATA_LICENSE.md](DATA_LICENSE.md).
 
 ## What I'd do with internal data
 
