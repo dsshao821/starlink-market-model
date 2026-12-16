@@ -13,6 +13,8 @@ fcc:
   residential_code: "R"          # value of biz_res for residential units
   terrestrial_technology_label: "Any Terrestrial"   # the summary row that excludes satellite
   starlink_provider_id: null     # leave null to auto-detect from the provider list
+  as_of: "2026-06-30"            # the "As of" date of the FCC files you downloaded (quote it).
+                                 # Shown by the MCP server's data_freshness tool and in build_info.
 
 ookla:
   year: 2026                     # newest fixed file on s3://ookla-open-data as of 2026-12-13

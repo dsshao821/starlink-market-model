@@ -1,0 +1,30 @@
+# Unit tests and the MCP eval on every pull request and push to main.
+# The eval starts the MCP server over stdio and asks it the questions in
+# evals/mcp_eval.yaml, against the committed site data (the real build).
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Unit tests
+        run: uv run pytest -q
+
+      - name: MCP eval
+        run: uv run python -m smm.mcp_eval
