@@ -33,6 +33,7 @@ def test_resolve_accepts_fips_and_names(m):
     ("Kern County, ZZ", "Unknown state"),
     ("Baltimore, MD", "Add 'County' or 'city'"),      # Baltimore County and Baltimore city
     ("Fairfax, VA", "Add 'County' or 'city'"),
+    ("Baltimore", "Add 'County' or 'city'"),          # both in Maryland, so the state wouldn't help
 ])
 def test_resolve_errors(m, bad, msg):
     with pytest.raises(AreaError, match=msg):
@@ -196,6 +197,13 @@ def test_explain_returns_the_tier_rule_and_matching_text(m):
         out = m.explain_area(area)
         assert out["tier_rule"]["tier"] == out["tier"] and "county" in out["tier_rule"]
     assert m.explain_area("53047")["tier_rule"]["rule"] == "none_met" or m.explain_area("53047")["tier"] != "Low priority"
+
+
+def test_low_priority_text_names_the_rule_it_missed(m):
+    okanogan = m.explain_area("53047")["why_this_tier"]       # score 0.92, fit 0.15
+    assert "closest to Grow," in okanogan and "fit percentile 0.15 is under 0.25" in okanogan
+    clay = m.explain_area("20027")["why_this_tier"]           # fit shown as 0.75, just under the cutoff
+    assert "closest to Grow at any size" in clay and "just under the cutoff" in clay
 
 
 def test_freshness_reports_the_fcc_date(m):

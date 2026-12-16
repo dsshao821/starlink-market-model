@@ -197,7 +197,9 @@ class Model:
             raise AreaError(f"No county matches {_echo(area)}. Try the FIPS code or 'Name County, ST'.")
         listed = "; ".join(f"{f} {n}" for f, n in hits[:12])
         more = f" and {len(hits) - 12} more" if len(hits) > 12 else ""
-        fix = ("Add 'County' or 'city' to the name, or use the FIPS code." if state
+        # Same-named county and city in one state (bare "Baltimore") need County or city, not a state.
+        one_state = state or len({f[:2] for f, _ in hits}) == 1
+        fix = ("Add 'County' or 'city' to the name, or use the FIPS code." if one_state
                else "Add the state or use the FIPS code.")
         raise AreaError(f"{_echo(area)} matches {len(hits)} counties: {listed}{more}. {fix}")
 
@@ -393,7 +395,25 @@ def _tier_why(c: dict, floor: float, t: dict) -> str:
                     f"({push}); {pos}.")
         return (f"Grow: fit in the {_top(t['grow_any_size_fit_pct'])} (>= {t['grow_any_size_fit_pct']}) at a smaller "
                 f"market size; {pos}.")
-    return f"Low priority: doesn't meet the Push or Grow rules ({push}); {pos}."
+    return f"Low priority: {_closest_miss(sp, fp, t)}; {pos}."
+
+
+def _closest_miss(sp: float, fp: float, t: dict) -> str:
+    """Name the rule the county came closest to and the percentile that kept it out."""
+    rules = [
+        ("Push", f"a score in the {_top(t['push_min_score_pct'])} and a fit in the {_top(t['push_min_fit_pct'])}",
+         [("score", sp, t["push_min_score_pct"]), ("fit", fp, t["push_min_fit_pct"])]),
+        ("Grow", f"a score in the {_top(t['grow_min_score_pct'])} and a fit "
+                 f"{_out_of_bottom(t['grow_min_fit_pct'])}",
+         [("score", sp, t["grow_min_score_pct"]), ("fit", fp, t["grow_min_fit_pct"])]),
+        ("Grow at any size", f"a fit in the {_top(t['grow_any_size_fit_pct'])}",
+         [("fit", fp, t["grow_any_size_fit_pct"])]),
+    ]
+    name, needs, checks = min(rules, key=lambda r: sum(max(cut - v, 0) for _, v, cut in r[2]))
+    short = [f"{what} percentile {v:.2f} is under {cut:g}" for what, v, cut in checks if v < cut]
+    # A county shown on the cutoff was just under it before rounding (tier_rule carries a note).
+    gap = " and ".join(short) or "it sits just under the cutoff before rounding"
+    return f"closest to {name}, which needs {needs}, but {gap}"
 
 
 def _tier_rule(c: dict, floor: float, t: dict) -> dict:
