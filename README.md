@@ -30,7 +30,7 @@ v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits f
 | 2. Speeds and v1 score | done |
 | 3. Ship v1 site | done |
 | 4. MCP server | done |
-| 5. Competitor layer | not started |
+| 5. Competitor layer | in progress |
 | 6. Automation | not started |
 | 7. Capacity model | not started |
 | 8. Polish | not started |
@@ -48,6 +48,8 @@ make starlink-check           # how much does Starlink coverage vary by county?
 make diagnose                 # list unmatched counties and the lowest Starlink coverage
 make ookla                    # download Ookla fixed tiles (~360 MB, once) and keep the US ones
 make ookla-county             # assign tiles to counties -> data/processed/ookla_county.parquet
+make acs-pre-starlink         # ACS 2015-2019 satellite share, before Starlink (weekend 5)
+make competitors              # 100/20 by technology, providers, conversion flag -> data/processed/county_competitors.parquet
 make score                    # v1 score and tiers -> data/processed/county_score_v1.parquet
 make sanity                   # hard checks, then top 25, bottom 25 and counties you know
 make test
@@ -87,9 +89,10 @@ A small, read-only [MCP](https://modelcontextprotocol.io) server lets Claude (or
 
 | Tool | Input | Returns |
 | --- | --- | --- |
-| `top_markets` | state, tier, n (all optional) | ranked counties with score and a one-line reason, plus how many match |
+| `top_markets` | state, tier, n, conversion_target (all optional) | ranked counties with score and a one-line reason, plus how many match |
 | `explain_area` | county FIPS or name (`06037`, `Kern County, CA`) | each input's raw value, percentile, weight and how much it raised or lowered fit; market size; the tier rule it met |
 | `compare_areas` | 2 to 5 counties | side by side: tier, rank, score and inputs |
+| `competitor_view` | county FIPS or name | share of homes offered 100/20 by cable, fiber and fixed wireless; competitive pressure and how it moved fit; providers by name; the conversion-target flag and why |
 | `data_freshness` | none | build date, as-of date and county counts per source |
 
 Two resources go with them: `smm://methodology` (the site's methodology page with this build's weights) and `smm://data-dictionary`. Every tool runs a fixed, parameterized DuckDB query; there is no free-form SQL tool.
@@ -112,6 +115,7 @@ If Claude Desktop can't find `uv`, put its full path (from `which uv`) in `comma
 | --- | --- | --- |
 | FCC National Broadband Map (BDC) | availability by provider and technology | US government, public |
 | Census ACS 5-year (2020-2024) | income, households, internet subscriptions | public domain; Census API terms |
+| Census ACS 5-year (2015-2019) | satellite subscriptions before Starlink (conversion-target flag) | public domain; Census API terms |
 | Ookla open data, fixed tiles (2026 Q3) | median download per county | CC BY-NC-SA 4.0 |
 | Census cartographic county boundaries (2021, 1:500k) | assigning Ookla tiles to counties | public domain |
 | CelesTrak GP data (milestone 6) | Starlink orbital elements | CelesTrak usage policy |
@@ -129,7 +133,17 @@ Each input becomes a percentile rank across counties (0 to 1), so units don't ma
 - **Headroom:** a low satellite subscription share (ACS B28002). A high share means the market is already penetrated, and that share includes Viasat and HughesNet.
 - **Market size:** households without terrestrial 100/20 (a count, not a share). Rural unserved households count fully and urban ones at a weight set in `score_v1.urban_weight` (0.25), because an urban gap is more often an address-level availability gap in a well-served metro than a lack of options. The urban/rural split uses the FCC Urban and Rural rows and is applied to the ACS household count. Census "urban" includes small towns of 2,500 or more, so this can discount a small-town county too. `make sanity` prints how the ranking moves at weights 0.1, 0.25, 0.5 and 1.0.
 
-Fit is the weighted geometric mean of need (0.45), ability to pay (0.30) and headroom (0.25), so one strong input can't hide a weak one; ranks are floored at 0.01 so a single zero can't erase a county. **Score = market size x fit.**
+- **Competition** (weekend 5): low competitive pressure. Pressure is the share of homes offered 100/20 by cable, plus the share offered it by fiber, plus 1.5 times the share offered it by fixed wireless (FCC geography summary, one row per technology): roughly how many terrestrial 100/20 options a home has, with fixed wireless counted extra because it sells to the same exurban and rural homes Starlink does. The least contested county ranks highest.
+
+Fit is the weighted geometric mean of need (0.45), ability to pay (0.30), headroom (0.25) and competition (0.15). The weights are relative, so in effect they are 39%, 26%, 22% and 13%. One strong input can't hide a weak one, and ranks are floored at 0.01 so a single zero can't erase a county. **Score = market size x fit.**
+
+### Competitor layer (weekend 5)
+
+`make competitors` reads only the three FCC files from weekend 1 plus an older ACS pull:
+
+- **100/20 by technology** comes from the geography summary's per-technology rows. The row names change between FCC releases; `make fcc-profile` checks the ones in `competition.technology_labels`.
+- **Providers by name** come from the FCC provider summary (each provider's share of a county's homes) and the provider list. That file has no speed or technology split, so provider counts are at any speed, and a provider with several FCC ids under one name counts once. T-Mobile, Verizon and AT&T are marked as wireless carriers, though Verizon and AT&T also sell wired service. Provider by technology at 100/20 needs the location-level files, which the plan brings in for a few states in milestone 7.
+- **Conversion target** is a flag, not part of the score: a county whose satellite subscription share in ACS 2015-2019 is in the top quarter, and where fewer than half of homes can get cable or fiber at 100/20. That ACS period ends before Starlink's public beta (October 2020), so its satellite share is Viasat, HughesNet and similar, the easiest customers to switch. Some of them may have switched already; `competitor_view` shows the satellite share then and now.
 
 Tiers: **Low priority** for counties whose income is under $40,000 (low ability to pay, as the plan defines it). Of the rest, **Push** = score in the top quarter and fit in the top half (so a big market can't carry a weak fit). **Grow** = score in the top half with fit out of the bottom quarter, or fit in the top quarter at any size (the plan's "good fit, but smaller market"). Everything else is Low priority. Score tracks market size closely, so a big metro with good service but many unserved households in total (Los Angeles) can still rank high, and a small, poorly served rural county with a strong fit still reaches Grow. **Hold** needs the capacity model (milestone 7), so no county is Hold in v1.
 

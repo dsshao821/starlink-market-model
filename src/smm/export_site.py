@@ -4,12 +4,14 @@ Reads data/processed/county_score_v1.parquet and the Census county shapes, and w
 small files the Evidence site in site/ is built from. They are committed, so the site can be
 built anywhere (GitHub Actions included) without the raw FCC, ACS or Ookla files:
 
-- site/sources/counties/county_score.csv   one row per county, rounded, with a one-line reason
-- site/sources/meta/build_info.csv          as-of dates, sources and counts for the site footer
-- site/static/counties.geojson              simplified county outlines for the map
+- site/sources/counties/county_score.csv      one row per county, rounded, with a one-line reason
+- site/sources/counties/county_providers.csv  providers by name per county (weekend 5): the largest
+                                              terrestrial ones and every satellite one
+- site/sources/meta/build_info.csv            as-of dates, sources and counts for the site footer
+- site/static/counties.geojson                simplified county outlines for the map
 
-The CSV is derived from Ookla data, so it is shared under CC BY-NC-SA 4.0 like the other
-Ookla-derived tables (see the README's Attribution section).
+county_score.csv is derived from Ookla data, so it is shared under CC BY-NC-SA 4.0 like the other
+Ookla-derived tables (see the README's Attribution section). county_providers.csv uses only FCC data.
 """
 import csv
 import datetime as dt
@@ -26,6 +28,7 @@ from smm.paths import PROCESSED, RAW_GEO, ROOT, config
 
 SITE = ROOT / "site"
 COUNTY_CSV = SITE / "sources" / "counties" / "county_score.csv"
+PROVIDERS_CSV = SITE / "sources" / "counties" / "county_providers.csv"
 META_CSV = SITE / "sources" / "meta" / "build_info.csv"
 GEOJSON = SITE / "static" / "counties.geojson"
 
@@ -63,9 +66,25 @@ COLUMNS = {
     "median_tile_down_mbps": ("median_down_mbps", 1),
     "ookla_tests": ("ookla_tests", 0),
     "has_ookla": ("has_ookla", None),
+    # weekend 5: the competitor layer
+    "p_competition": ("p_competition", 3),
+    "competitive_pressure": ("competitive_pressure", 3),
+    "share_cable_100_20": ("share_cable_100_20", 4),
+    "share_fiber_100_20": ("share_fiber_100_20", 4),
+    "share_fixed_wireless_100_20": ("share_fixed_wireless_100_20", 4),
+    "share_cable_or_fiber_100_20": ("share_cable_or_fiber_100_20", 4),
+    "terrestrial_providers": ("terrestrial_providers", 0),
+    "wireless_carrier_providers": ("wireless_carrier_providers", 0),
+    "satellite_share_pre_starlink": ("satellite_share_pre_starlink", 4),
+    "satellite_hh_pre_starlink": ("satellite_hh_pre_starlink", 0),
+    "satellite_pre_starlink_pct": ("satellite_pre_starlink_pct", 3),
+    "conversion_target": ("conversion_target", None),
 }
 
-INPUT_NAMES = {"p_need": "need", "p_ability": "ability to pay", "p_headroom": "headroom"}
+INPUT_NAMES = {"p_need": "need", "p_ability": "ability to pay", "p_headroom": "headroom",
+               "p_competition": "competition"}
+CONVERSION_NOTE = (" It is a conversion target: many homes had satellite internet before Starlink, "
+                   "and few can get cable or fiber at 100/20.")
 
 
 def standing(p: float) -> str:
@@ -82,12 +101,14 @@ def reason(row: dict, income_floor: float) -> str:
                                             ("share_terrestrial_100_20", "FCC availability"),
                                             ("satellite_share", "satellite share")) if row[col] is None]
         return f"Not scored: missing {', '.join(missing) or 'an input'}."
-    ranked = sorted(INPUT_NAMES, key=lambda c: row[c], reverse=True)
+    ranked = sorted((c for c in INPUT_NAMES if row.get(c) is not None), key=lambda c: row[c], reverse=True)
     best, worst = ranked[0], ranked[-1]
     text = (f"Strongest input: {INPUT_NAMES[best]} ({standing(row[best])} of counties). "
             f"Weakest: {INPUT_NAMES[worst]} ({standing(row[worst])}).")
     if row["median_hh_income"] < income_floor:
         text += f" Median income is under ${income_floor:,.0f}, so it is Low priority."
+    if row.get("conversion_target") is True:
+        text += CONVERSION_NOTE
     return text
 
 
@@ -123,10 +144,13 @@ def county_rows(con: duckdb.DuckDBPyConnection, score_path, cfg: dict) -> list[d
     return out
 
 
-def write_csv(path: Path, rows: list[dict]) -> None:
+PROVIDER_FIELDS = ["county_fips", "provider", "kind", "wireless_carrier", "coverage"]
+
+
+def write_csv(path: Path, rows: list[dict], fieldnames: list[str] | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
+        w = csv.DictWriter(fh, fieldnames=fieldnames or list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 
@@ -146,11 +170,27 @@ def county_geojson(zip_path, keep: set[str], tolerance: float = 0.005, digits: i
     return {"type": "FeatureCollection", "features": feats}
 
 
+def provider_rows(con: duckdb.DuckDBPyConnection, providers_path, keep: set[str], per_county: int) -> list[dict]:
+    """Each county's largest terrestrial providers (up to per_county) and all its satellite ones."""
+    rel = con.execute(f"""
+        SELECT county_fips, provider, kind, wireless_carrier, round(coverage, 3) AS coverage
+        FROM (SELECT *, row_number() OVER (PARTITION BY county_fips, kind = 'terrestrial'
+                                           ORDER BY coverage DESC, provider) AS n
+              FROM read_parquet(?))
+        WHERE kind <> 'terrestrial' OR n <= ?
+        ORDER BY county_fips, kind = 'terrestrial' DESC, coverage DESC, provider""",
+                      [str(providers_path), int(per_county)])
+    cols = [d[0] for d in rel.description]
+    return [r for r in (dict(zip(cols, v)) for v in rel.fetchall()) if r["county_fips"] in keep]
+
+
 def build_info(rows: list[dict], cfg: dict, today: dt.date) -> list[dict]:
     tiers = {}
     for r in rows:
         tiers[r["tier"]] = tiers.get(r["tier"], 0) + 1
     o, s = cfg["ookla"], cfg["score_v1"]
+    comp = cfg["competition"]
+    pre = int(comp["pre_starlink_acs_vintage"])
     acs = int(cfg["acs"]["vintage"])
     return [{
         "built_on": today.isoformat(),
@@ -175,19 +215,35 @@ def build_info(rows: list[dict], cfg: dict, today: dt.date) -> list[dict]:
         "grow_min_score_pct": cfg["tiers"]["grow_min_score_pct"],
         "grow_min_fit_pct": cfg["tiers"]["grow_min_fit_pct"],
         "grow_any_size_fit_pct": cfg["tiers"]["grow_any_size_fit_pct"],
+        # weekend 5: the competitor layer
+        "w_competition": s["weights"].get("competition", 0),
+        "fixed_wireless_weight": comp["fixed_wireless_weight"],
+        "provider_min_coverage": comp["provider_min_coverage"],
+        "pre_starlink_acs": f"{pre - 4}-{pre} 5-year",
+        "conversion_min_satellite_pct": comp["conversion_min_satellite_pct"],
+        "conversion_max_wired_share": comp["conversion_max_wired_share"],
+        "conversion_targets": sum(1 for r in rows if r.get("conversion_target") is True),
     }]
 
 
 def export(score_path, shapes_zip, cfg: dict, today: dt.date | None = None,
-           county_csv: Path = COUNTY_CSV, meta_csv: Path = META_CSV, geojson: Path = GEOJSON) -> dict:
-    rows = county_rows(duckdb.connect(), score_path, cfg)
+           county_csv: Path = COUNTY_CSV, meta_csv: Path = META_CSV, geojson: Path = GEOJSON,
+           providers_path=None, providers_csv: Path = PROVIDERS_CSV) -> dict:
+    con = duckdb.connect()
+    rows = county_rows(con, score_path, cfg)
     write_csv(county_csv, rows)
+    n_prov = 0
+    if providers_path is not None:
+        prov = provider_rows(con, providers_path, {r["county_fips"] for r in rows},
+                             cfg["competition"]["providers_per_county"])
+        write_csv(providers_csv, prov, PROVIDER_FIELDS)
+        n_prov = len(prov)
     write_csv(meta_csv, build_info(rows, cfg, today or dt.date.today()))
     gj = county_geojson(shapes_zip, {r["county_fips"] for r in rows})
     no_shape = sorted({r["county_fips"] for r in rows} - {f["properties"]["county_fips"] for f in gj["features"]})
     geojson.parent.mkdir(parents=True, exist_ok=True)
     geojson.write_text(json.dumps(gj, separators=(",", ":")))
-    return {"counties": len(rows), "shapes": len(gj["features"]), "no_shape": no_shape,
+    return {"counties": len(rows), "shapes": len(gj["features"]), "no_shape": no_shape, "provider_rows": n_prov,
             "geojson_mb": geojson.stat().st_size / 1e6, "csv_mb": county_csv.stat().st_size / 1e6}
 
 
@@ -197,8 +253,13 @@ def main() -> None:
     shapes = RAW_GEO / url.rsplit("/", 1)[-1]
     if not shapes.exists():
         raise SystemExit(f"{shapes.name} is missing; run `make ookla-county` first")
-    s = export(PROCESSED / "county_score_v1.parquet", shapes, cfg)
+    providers = PROCESSED / "county_providers.parquet"
+    if not providers.exists():
+        raise SystemExit(f"{providers.name} is missing; run `make competitors` first")
+    s = export(PROCESSED / "county_score_v1.parquet", shapes, cfg, providers_path=providers)
     print(f"Wrote {s['counties']} counties to {COUNTY_CSV.relative_to(ROOT)} ({s['csv_mb']:.1f} MB)")
+    print(f"Wrote {s['provider_rows']} county-provider rows to {PROVIDERS_CSV.relative_to(ROOT)} "
+          f"({PROVIDERS_CSV.stat().st_size / 1e6:.1f} MB)")
     print(f"Wrote {s['shapes']} outlines to {GEOJSON.relative_to(ROOT)} ({s['geojson_mb']:.1f} MB)")
     if s["no_shape"]:
         print(f"WARNING: {len(s['no_shape'])} counties have no outline on the map: {s['no_shape'][:10]}")

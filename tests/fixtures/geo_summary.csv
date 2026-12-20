@@ -5,3 +5,11 @@ Total,County,02290,Yukon-Koyukuk Census Area,R,Any Technology,2500,1.0,0.99
 Urban,County,06037,Los Angeles County,R,Any Terrestrial,3400000,1.0,0.50
 Rural,County,02290,Yukon-Koyukuk Census Area,R,Any Terrestrial,2500,0.6,0.80
 Total,County,15005,Kalawao County,R,Any Terrestrial,40,1.0,0.0
+Total,County,06037,Los Angeles County,R,Cable,3500000,1.0,0.90
+Total,County,06037,Los Angeles County,R,Fiber,3500000,0.5,0.40
+Total,County,06037,Los Angeles County,R,Any Fixed Wireless,3500000,0.9,0.60
+Total,County,06037,Los Angeles County,R,Any Cable or Fiber,3500000,1.0,0.95
+Total,County,02290,Yukon-Koyukuk Census Area,R,Fiber,2500,0.1,0.05
+Total,County,02290,Yukon-Koyukuk Census Area,R,Any Fixed Wireless,2500,0.5,0.08
+Total,County,02290,Yukon-Koyukuk Census Area,R,Any Cable or Fiber,2500,0.1,0.05
+Urban,County,06037,Los Angeles County,R,Cable,3400000,1.0,0.91

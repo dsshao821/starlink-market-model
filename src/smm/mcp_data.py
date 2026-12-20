@@ -2,8 +2,12 @@
 
 The server answers from the same files the site is built from, which are committed to the repo:
 
-- site/sources/counties/county_score.csv   one row per county (score, inputs, percentiles, tier, reason)
-- site/sources/meta/build_info.csv          as-of dates, weights and counts for the build
+- site/sources/counties/county_score.csv      one row per county (score, inputs, percentiles, tier, reason)
+- site/sources/counties/county_providers.csv  providers by name per county (weekend 5)
+- site/sources/meta/build_info.csv            as-of dates, weights and counts for the build
+
+A build made before the competitor layer (weekend 5) has no competition columns and no providers file.
+The tools then answer with the three original inputs, and competitor_view says the layer isn't built.
 
 So anyone who clones the repo can run the server without the raw FCC, ACS or Ookla files, and CI
 checks it against the real build. The CSVs are loaded into an in-memory DuckDB database once, and
@@ -43,12 +47,23 @@ COUNTY_COLUMNS = (
     "ookla_tests", "has_ookla", "reason",
 )
 
+# Weekend 5 columns, returned only when the build has them.
+COMPETITOR_COLUMNS = (
+    "p_competition", "competitive_pressure", "share_cable_100_20", "share_fiber_100_20",
+    "share_fixed_wireless_100_20", "share_cable_or_fiber_100_20", "terrestrial_providers",
+    "wireless_carrier_providers", "satellite_share_pre_starlink", "satellite_hh_pre_starlink",
+    "satellite_pre_starlink_pct", "conversion_target",
+)
+
 INPUTS = (
     # (key, percentile column, weight column in build_info, label)
     ("need", "p_need", "w_need", "Need"),
     ("ability_to_pay", "p_ability", "w_ability", "Ability to pay"),
     ("headroom", "p_headroom", "w_headroom", "Headroom"),
 )
+COMPETITION_INPUT = ("competition", "p_competition", "w_competition", "Competition")
+NO_COMPETITOR_LAYER = ("This build has no competitor layer yet. Rebuild with `make competitors score site-data` "
+                       "(weekend 5) to add it.")
 
 DATA_DICTIONARY = {
     "county_fips": "5-digit county FIPS code, as text so the leading zero stays (06037 is Los Angeles).",
@@ -78,6 +93,29 @@ DATA_DICTIONARY = {
     "reason": "One sentence on the strongest and weakest inputs, from the site export.",
 }
 
+COMPETITOR_DICTIONARY = {
+    "p_competition": "Competition percentile: low competitive pressure ranks high (1 = the least contested county). "
+                     "Floored at 0.01.",
+    "competitive_pressure": "Cable 100/20 share + fiber 100/20 share + fixed wireless weight x fixed wireless 100/20 "
+                            "share: roughly how many terrestrial 100/20 options a home has, fixed wireless counted extra.",
+    "share_cable_100_20": "Share of residential locations offered cable at 100/20 Mbps (FCC).",
+    "share_fiber_100_20": "Share of residential locations offered fiber at 100/20 Mbps (FCC).",
+    "share_fixed_wireless_100_20": "Share of residential locations offered fixed wireless at 100/20 Mbps (FCC).",
+    "share_cable_or_fiber_100_20": "Share of residential locations offered cable or fiber at 100/20 Mbps (FCC).",
+    "terrestrial_providers": "Terrestrial providers covering at least the minimum share of homes, at any speed "
+                             "(FCC provider summary).",
+    "wireless_carrier_providers": "How many of T-Mobile, Verizon and AT&T cover at least that share (any technology).",
+    "satellite_share_pre_starlink": "Share of households with satellite internet in ACS 2015-2019, before Starlink "
+                                    "sold to consumers: Viasat, HughesNet and similar.",
+    "satellite_hh_pre_starlink": "Households with satellite internet in ACS 2015-2019.",
+    "satellite_pre_starlink_pct": "Percentile of satellite_share_pre_starlink across counties.",
+    "conversion_target": "True when the pre-Starlink satellite share is high and few homes have cable or fiber at "
+                         "100/20. A flag only; it is not in the score. Empty when ACS 2015-2019 has no row.",
+}
+
+PROVIDER_KINDS = {"starlink": "Starlink", "gso_satellite": "high-orbit satellite", "other_leo": "other low-orbit satellite",
+                  "terrestrial": "terrestrial"}
+
 
 DC_ALIASES = {"washingtondc", "dc", "districtofcolumbia", "washingtondistrictofcolumbia"}
 
@@ -98,6 +136,8 @@ class Model:
     info: dict
     cfg: dict
     state_names: dict  # "TX" -> "Texas"
+    has_competition: bool = False   # the build has the weekend 5 columns
+    has_providers: bool = False     # and the providers file
 
     # ---------- loading ----------
 
@@ -119,7 +159,16 @@ class Model:
             info = next(csv.DictReader(fh))
         names = dict(con.execute(
             "SELECT state, any_value(split_part(county_name, ', ', -1)) FROM county GROUP BY 1").fetchall())
-        return cls(con, info, config(), names)
+        cols = {r[0] for r in con.execute("DESCRIBE county").fetchall()}
+        has_comp = set(COMPETITOR_COLUMNS) <= cols and "w_competition" in info
+        prov_csv = data_dir / "counties" / "county_providers.csv"
+        has_prov = has_comp and prov_csv.exists()
+        if has_prov:
+            con.execute(
+                "CREATE TABLE providers AS SELECT * FROM read_csv(?, header = true, "
+                "types = {'county_fips': 'VARCHAR', 'provider': 'VARCHAR', 'kind': 'VARCHAR', "
+                "'wireless_carrier': 'BOOLEAN', 'coverage': 'DOUBLE'})", [str(prov_csv)])
+        return cls(con, info, config(), names, has_comp, has_prov)
 
     # ---------- helpers ----------
 
@@ -128,8 +177,16 @@ class Model:
         cols = [d[0] for d in rel.description]
         return [dict(zip(cols, r)) for r in rel.fetchall()]
 
+    @property
+    def inputs(self) -> tuple:
+        return INPUTS + ((COMPETITION_INPUT,) if self.has_competition else ())
+
+    @property
+    def county_columns(self) -> tuple:
+        return COUNTY_COLUMNS + (COMPETITOR_COLUMNS if self.has_competition else ())
+
     def weights(self) -> dict:
-        w = {k: float(self.info[wcol]) for k, _, wcol, _ in INPUTS}
+        w = {k: float(self.info[wcol]) for k, _, wcol, _ in self.inputs}
         total = sum(w.values())
         return {k: v / total for k, v in w.items()}
 
@@ -204,7 +261,7 @@ class Model:
         raise AreaError(f"{_echo(area)} matches {len(hits)} counties: {listed}{more}. {fix}")
 
     def county(self, fips: str) -> dict:
-        cols = ", ".join(COUNTY_COLUMNS)
+        cols = ", ".join(self.county_columns)
         return self._rows(f"SELECT {cols} FROM county WHERE county_fips = ?", [fips])[0]
 
     def state_rank(self, fips: str) -> int | None:
@@ -215,15 +272,24 @@ class Model:
 
     # ---------- tools ----------
 
-    def top_markets(self, state: str | None = None, tier: str | None = None, n: int = 10) -> dict:
+    def top_markets(self, state: str | None = None, tier: str | None = None, n: int = 10,
+                    conversion_target: bool | None = None) -> dict:
         n = int(n)
         if not 1 <= n <= 50:
             raise AreaError("n must be between 1 and 50.")
         code, t = self.state_code(state), self.tier_name(tier)
         filters = {"state": code, "tier": t, "n": n}
+        if conversion_target is not None:
+            if not self.has_competition:
+                raise AreaError(NO_COMPETITOR_LAYER)
+            filters["conversion_target"] = bool(conversion_target)
         if t == "Hold":
             return {"filters": filters, "total_matching": 0, "counties": [], "note": HOLD_NOTE}
         where, params = ["score_rank IS NOT NULL"], []
+        if conversion_target is not None:
+            # unknown (no ACS 2015-2019 row) is neither, so it matches neither filter
+            where.append("conversion_target = ?")
+            params.append(bool(conversion_target))
         if code:
             where.append("state = ?")
             params.append(code)
@@ -232,9 +298,10 @@ class Model:
             params.append(t)
         w = " AND ".join(where)
         total = self.con.execute(f"SELECT count(*) FROM county WHERE {w}", params).fetchone()[0]
+        extra = ", conversion_target" if self.has_competition else ""
         rows = self._rows(
             f"SELECT score_rank AS national_rank, county_fips, county_name, state, tier, score, fit, "
-            f"market_hh, reason FROM county WHERE {w} ORDER BY score DESC, county_fips LIMIT ?", [*params, n])
+            f"market_hh{extra}, reason FROM county WHERE {w} ORDER BY score DESC, county_fips LIMIT ?", [*params, n])
         for i, r in enumerate(rows, 1):
             r["rank_in_results"] = i
         out = {"filters": filters, "total_matching": int(total), "counties": rows}
@@ -263,21 +330,20 @@ class Model:
                                "below_income_floor": c["median_hh_income"] < floor},
             "headroom": {"satellite_share": c["satellite_share"]},
         }
-        inputs = []
-        for key, pcol, _, label in INPUTS:
-            p = max(float(c[pcol]), rank_floor)
-            effect = (p / 0.5) ** w[key]          # fit relative to a county at the median on this input
-            inputs.append({
-                "input": label, "percentile": c[pcol], "weight": round(w[key], 3), "raw": raw[key],
-                "effect_on_fit": _r(effect, 3),
-                "effect": f"{'raised' if effect >= 1 else 'lowered'} fit by {abs(effect - 1) * 100:.0f}% "
-                          f"versus a county at the median on {label.lower()}",
-            })
+        if self.has_competition:
+            raw["competition"] = {
+                "competitive_pressure": c["competitive_pressure"],
+                "share_cable_100_20": c["share_cable_100_20"], "share_fiber_100_20": c["share_fiber_100_20"],
+                "share_fixed_wireless_100_20": c["share_fixed_wireless_100_20"],
+                "terrestrial_providers": c["terrestrial_providers"]}
+        inputs = [self._input_effect(c, key, pcol, label, w[key], rank_floor) | {"raw": raw[key]}
+                  for key, pcol, _, label in self.inputs]
+        words = {3: "three", 4: "four"}.get(len(inputs), str(len(inputs)))
         out.update({
             "national_rank": c["score_rank"], "state_rank": self.state_rank(fips), "score": c["score"],
             "how_the_score_is_made": (f"score = market size ({c['market_hh']:,} households) x fit ({c['fit']}). "
-                                      f"Fit is the weighted geometric mean of the three inputs below; a county "
-                                      f"at the median on all three has fit 0.5."),
+                                      f"Fit is the weighted geometric mean of the {words} inputs below; a county "
+                                      f"at the median on all {words} has fit 0.5."),
             "market_size": {"market_hh": c["market_hh"], "unserved_hh_unweighted": c["unserved_hh"],
                             "rural_share_unserved": c["rural_share_unserved"], "percentile": c["p_market"],
                             "urban_weight": float(self.info["urban_weight"])},
@@ -286,7 +352,18 @@ class Model:
             "why_this_tier": _tier_why(c, floor, self.tier_rules()),
             "tier_rule": _tier_rule(c, floor, self.tier_rules()),
         })
+        if self.has_competition:
+            out["conversion_target"] = c["conversion_target"]
         return out
+
+    def _input_effect(self, c: dict, key: str, pcol: str, label: str, weight: float, rank_floor: float) -> dict:
+        p = max(float(c[pcol]), rank_floor)
+        effect = (p / 0.5) ** weight          # fit relative to a county at the median on this input
+        return {
+            "input": label, "percentile": c[pcol], "weight": round(weight, 3), "effect_on_fit": _r(effect, 3),
+            "effect": f"{'raised' if effect >= 1 else 'lowered'} fit by {abs(effect - 1) * 100:.0f}% "
+                      f"versus a county at the median on {label.lower()}",
+        }
 
     def compare_areas(self, areas: list[str]) -> dict:
         if not isinstance(areas, list) or not 2 <= len(areas) <= 5:
@@ -297,17 +374,98 @@ class Model:
         rows = []
         for f in fips:
             c = self.county(f)
-            rows.append({k: c[k] for k in (
-                "county_fips", "county_name", "state", "tier", "score_rank", "score", "fit", "market_hh",
-                "p_need", "p_ability", "p_headroom", "p_market", "median_hh_income", "share_terrestrial_100_20",
-                "satellite_share", "median_down_mbps", "reason")})
+            keys = ("county_fips", "county_name", "state", "tier", "score_rank", "score", "fit", "market_hh",
+                    "p_need", "p_ability", "p_headroom", "p_market", "median_hh_income", "share_terrestrial_100_20",
+                    "satellite_share", "median_down_mbps")
+            if self.has_competition:
+                keys += ("p_competition", "competitive_pressure", "share_fixed_wireless_100_20",
+                         "terrestrial_providers", "conversion_target")
+            rows.append({k: c[k] for k in (*keys, "reason")})
         scored = [r for r in rows if r["score_rank"] is not None]
         out = {"counties": rows}
         if scored:
             best = max(scored, key=lambda r: r["score"])
             out["highest_score"] = {"county_fips": best["county_fips"], "county_name": best["county_name"]}
             out["strongest_by_input"] = {
-                label: max(scored, key=lambda r: r[pcol])["county_fips"] for _, pcol, _, label in INPUTS}
+                label: max(scored, key=lambda r: r[pcol])["county_fips"] for _, pcol, _, label in self.inputs}
+        return out
+
+    def competitor_view(self, area: str) -> dict:
+        """Who else sells in a county, how much 100/20 competition there is, and the conversion-target flag."""
+        if not self.has_competition:
+            raise AreaError(NO_COMPETITOR_LAYER)
+        fips = self.resolve(area)
+        c = self.county(fips)
+        info = self.info
+        min_cov = float(info["provider_min_coverage"])
+        fw_w = float(info["fixed_wireless_weight"])
+        out = {"county_fips": fips, "county_name": c["county_name"], "state": c["state"], "tier": c["tier"],
+               "national_rank": c["score_rank"]}
+        out["technologies_at_100_20"] = {
+            "cable": c["share_cable_100_20"], "fiber": c["share_fiber_100_20"],
+            "fixed_wireless": c["share_fixed_wireless_100_20"], "cable_or_fiber": c["share_cable_or_fiber_100_20"],
+            "any_terrestrial": c["share_terrestrial_100_20"],
+            "note": "Shares of residential locations offered 100/20 Mbps by each technology (FCC).",
+        }
+        pressure = {
+            "value": c["competitive_pressure"],
+            "how": (f"cable share + fiber share + {fw_w:g} x fixed wireless share, each at 100/20: roughly how many "
+                    f"terrestrial 100/20 options a home has, with fixed wireless counted extra"),
+        }
+        if c["score_rank"] is not None:
+            w = self.weights()
+            pressure |= self._input_effect(c, "competition", "p_competition", "Competition", w["competition"],
+                                           float(info["rank_floor"]))
+            pressure["percentile_note"] = "Percentile of low pressure: 1 is the least contested county."
+        out["competitive_pressure"] = pressure
+
+        provs = {"terrestrial_count": c["terrestrial_providers"], "min_coverage": min_cov,
+                 "count_note": (f"Terrestrial providers covering at least {min_cov:.0%} of homes, at any technology "
+                                f"and speed. The FCC provider summary has no speed or technology split by provider.")}
+        if self.has_providers:
+            rows = self._rows("SELECT provider, kind, wireless_carrier, coverage FROM providers WHERE county_fips = ? "
+                              "ORDER BY kind = 'terrestrial' DESC, coverage DESC, provider", [fips])
+            terr = [r for r in rows if r["kind"] == "terrestrial"]
+            provs["terrestrial"] = [{"provider": r["provider"], "share_of_homes": r["coverage"],
+                                     "wireless_carrier": bool(r["wireless_carrier"])} for r in terr]
+            provs["wireless_carriers"] = [r["provider"] for r in terr if r["wireless_carrier"] and r["coverage"] >= min_cov]
+            provs["satellite"] = [{"provider": r["provider"], "kind": PROVIDER_KINDS.get(r["kind"], r["kind"]),
+                                   "share_of_homes": r["coverage"]} for r in rows if r["kind"] != "terrestrial"]
+            provs["list_note"] = (f"The largest terrestrial providers (up to "
+                                  f"{self.cfg['competition']['providers_per_county']}) and every satellite one.")
+        out["providers"] = provs
+        out["conversion_target"] = self._conversion(c)
+        out["caveats"] = [
+            "Availability is what providers file with the FCC, not what homes buy.",
+            "Satellite shares from the ACS include every satellite provider; before 2020 that was Viasat and "
+            "HughesNet, and since then it includes Starlink.",
+        ]
+        return out
+
+    def _conversion(self, c: dict) -> dict:
+        i = self.info
+        min_pct, max_wired = float(i["conversion_min_satellite_pct"]), float(i["conversion_max_wired_share"])
+        flag, pre, pct = c["conversion_target"], c["satellite_share_pre_starlink"], c["satellite_pre_starlink_pct"]
+        wired = c["share_cable_or_fiber_100_20"]
+        out = {"flag": flag, "satellite_share_2015_2019": pre, "satellite_households_2015_2019": c["satellite_hh_pre_starlink"],
+               "satellite_share_percentile": pct, "satellite_share_now": c["satellite_share"],
+               "cable_or_fiber_100_20": wired,
+               "rule": (f"pre-Starlink satellite share in the {_top(min_pct)} of counties and cable or fiber 100/20 "
+                        f"for under {max_wired:.0%} of homes. A flag only; it is not in the score.")}
+        if flag is None:
+            out["why"] = (f"Unknown: ACS {i.get('pre_starlink_acs', '2015-2019')} has no row for this county, "
+                          "so its satellite share before Starlink isn't known.")
+        elif flag:
+            out["why"] = (f"{pre:.1%} of households had satellite internet in 2015-2019, before Starlink sold to "
+                          f"consumers ({standing_words(pct)} of counties), and only {wired:.0%} of homes can get "
+                          f"cable or fiber at 100/20.")
+        else:
+            misses = []
+            if pct < min_pct:
+                misses.append(f"its 2015-2019 satellite share ({pre:.1%}) is not in the {_top(min_pct)}")
+            if wired >= max_wired:
+                misses.append(f"{wired:.0%} of homes can get cable or fiber at 100/20")
+            out["why"] = "Not a conversion target: " + " and ".join(misses) + "."
         return out
 
     def data_freshness(self, today: dt.date | None = None) -> dict:
@@ -318,7 +476,7 @@ class Model:
             "SELECT count(*), count(share_terrestrial_100_20), count(median_hh_income), "
             "count(*) FILTER (WHERE has_ookla), coalesce(sum(ookla_tests), 0) FROM county").fetchone()
         fcc_as_of = i.get("fcc_as_of") or self.cfg.get("fcc", {}).get("as_of")
-        return {
+        out = {
             "built_on": i["built_on"], "days_since_build": (today - built).days,
             "counties": int(q[0]), "scored": int(i["scored"]),
             "tiers": {"Push": int(i["push"]), "Grow": int(i["grow"]), "Low priority": int(i["low_priority"]),
@@ -337,6 +495,15 @@ class Model:
             "weights": {k: float(i[c]) for k, c in (("need", "w_need"), ("ability_to_pay", "w_ability"),
                                                      ("headroom", "w_headroom"), ("urban_weight", "urban_weight"))},
         }
+        if self.has_competition:
+            n_pre = self.con.execute("SELECT count(satellite_share_pre_starlink) FROM county").fetchone()[0]
+            out["sources"][0]["source"] = "FCC National Broadband Map (county summaries and provider summary)"
+            out["sources"].append({"source": "Census ACS 5-year, before Starlink (satellite share)",
+                                   "as_of": i["pre_starlink_acs"], "counties_with_data": int(n_pre),
+                                   "cadence": "fixed: chosen to end before Starlink's October 2020 public beta"})
+            out["weights"]["competition"] = float(i["w_competition"])
+            out["conversion_targets"] = int(i["conversion_targets"])
+        return out
 
     # ---------- resources ----------
 
@@ -363,11 +530,21 @@ class Model:
                  "Percentiles run from 0 (lowest county) to 1 (highest).", "",
                  "| Column | Meaning |", "| --- | --- |"]
         lines += [f"| `{k}` | {v} |" for k, v in DATA_DICTIONARY.items()]
+        if self.has_competition:
+            lines += [f"| `{k}` | {v} |" for k, v in COMPETITOR_DICTIONARY.items()]
+            lines += ["", "competitor_view also reads site/sources/counties/county_providers.csv: provider, kind "
+                          "(terrestrial, starlink, gso_satellite, other_leo), wireless_carrier (T-Mobile, Verizon or "
+                          "AT&T) and coverage (share of the county's homes the provider covers, any speed)."]
         return "\n".join(lines) + "\n"
 
 
 def _r(v, digits):
     return None if v is None or (isinstance(v, float) and math.isnan(v)) else round(float(v), digits)
+
+
+def standing_words(p: float) -> str:
+    """0.92 -> 'top 8%'; 0.3 -> 'bottom 30%'."""
+    return f"top {max(1, round((1 - p) * 100))}%" if p >= 0.5 else f"bottom {max(1, round(p * 100))}%"
 
 
 def _top(p: float) -> str:

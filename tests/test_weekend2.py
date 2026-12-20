@@ -11,6 +11,28 @@ from smm.score_v1 import score
 from smm.sanity_v1 import hard_checks
 
 
+def write_competitors(cb_path, overrides: dict | None = None):
+    """A county_competitors file for every county in cb_path. Pressure follows terrestrial 100/20
+    availability (2 options per home where everyone has 100/20), as it roughly does in the real data;
+    overrides maps a FIPS code to its own pressure."""
+    out = cb_path.parent / (cb_path.stem + "_competitors.parquet")
+    con = duckdb.connect()
+    con.execute(f"""CREATE TABLE cc AS SELECT county_fips, 2 * share_terrestrial_100_20 AS competitive_pressure,
+                    share_terrestrial_100_20 AS share_cable_100_20, 0.0 AS share_fiber_100_20,
+                    share_terrestrial_100_20 / 1.5 AS share_fixed_wireless_100_20,
+                    share_terrestrial_100_20 AS share_cable_or_fiber_100_20,
+                    2 AS terrestrial_providers, 1 AS wireless_carrier_providers,
+                    satellite_share AS satellite_share_pre_starlink,
+                    households * satellite_share AS satellite_hh_pre_starlink,
+                    percent_rank() OVER (ORDER BY satellite_share) AS satellite_pre_starlink_pct,
+                    satellite_share >= 0.04 AND share_terrestrial_100_20 < 0.5 AS conversion_target
+                    FROM read_parquet('{cb_path}')""")
+    for fips, pressure in (overrides or {}).items():
+        con.execute("UPDATE cc SET competitive_pressure = ? WHERE county_fips = ?", [pressure, fips])
+    con.execute(f"COPY cc TO '{out}' (FORMAT parquet)")
+    return out
+
+
 def test_url_for_quarter():
     assert url_for(2026, 3).endswith("year=2026/quarter=3/2026-07-01_performance_fixed_tiles.parquet")
     assert "2025-01-01" in url_for(2025, 1)
@@ -111,13 +133,14 @@ def make_county_inputs(tmp_path):
                    share_tests_below_100_20 DOUBLE, ookla_tests BIGINT)""")
     con.executemany("INSERT INTO oc VALUES (?, ?, 0.5, ?)", ook)
     con.execute(f"COPY oc TO '{tmp_path / 'oc.parquet'}' (FORMAT parquet)")
-    return tmp_path / "cb.parquet", tmp_path / "oc.parquet"
+    # the saturated-satellite county is also a contested one (more options than its 100/20 share suggests)
+    return tmp_path / "cb.parquet", tmp_path / "oc.parquet", write_competitors(tmp_path / "cb.parquet", {"01007": 1.6})
 
 
 def test_score_v1(tmp_path):
-    cb, oc = make_county_inputs(tmp_path)
+    cb, oc, cc = make_county_inputs(tmp_path)
     con = duckdb.connect()
-    rel = score(con, cb, oc, config())
+    rel = score(con, cb, oc, cc, config())
     cols = rel.columns
     rows = {r[0]: dict(zip(cols, r)) for r in rel.fetchall()}
     assert len(rows) == 10
@@ -163,7 +186,7 @@ def expected_tier(r: dict, cfg: dict) -> str:
 
 def test_big_market_with_weak_fit_is_not_grow(tmp_path):
     """The largest unserved count can't carry a bottom-quarter fit into Grow."""
-    cb, oc = make_county_inputs(tmp_path)
+    cb, oc, _ = make_county_inputs(tmp_path)
     con = duckdb.connect()
     # households, income, satellite share, terrestrial 100/20: 150,000 unserved, the most of any county,
     # but the highest satellite share, fast Ookla tiles and an income just above the floor
@@ -171,8 +194,9 @@ def test_big_market_with_weak_fit_is_not_grow(tmp_path):
                    SELECT '01021', 'Huge, saturated', 300000, 41000, 0.40, 0.50, NULL, NULL) TO '{tmp_path / "cb2.parquet"}'""")
     con.execute(f"""COPY (SELECT * FROM read_parquet('{oc}') UNION ALL
                    SELECT '01021', 380, 0.5, 50000) TO '{tmp_path / "oc2.parquet"}'""")
+    cc2 = write_competitors(tmp_path / "cb2.parquet")
     rows = {r[0]: dict(zip(rel.columns, r)) for rel in [score(con, tmp_path / "cb2.parquet", tmp_path / "oc2.parquet",
-                                                                config())] for r in rel.fetchall()}
+                                                                cc2, config())] for r in rel.fetchall()}
     big = rows["01021"]
     assert big["p_market"] == 1.0 and big["score_pct"] >= 0.5     # biggest market, top-half score
     assert big["fit_pct"] < 0.25 and big["tier"] == "Low priority"
@@ -180,7 +204,7 @@ def test_big_market_with_weak_fit_is_not_grow(tmp_path):
 
 def test_urban_unserved_households_are_discounted(tmp_path):
     """Two counties alike in every input except where their unserved households are."""
-    cb, oc = make_county_inputs(tmp_path)
+    cb, oc, _ = make_county_inputs(tmp_path)
     con = duckdb.connect()
     # 30,000 households, 60% served: 12,000 unserved. One county's are all urban, the other's all rural,
     # and a third has no urban/rural rows at all.
@@ -193,7 +217,7 @@ def test_urban_unserved_households_are_discounted(tmp_path):
                    SELECT '01031', 100, 0.5, 900 UNION ALL SELECT '01033', 100, 0.5, 900
                    UNION ALL SELECT '01035', 100, 0.5, 900) TO '{tmp_path / "oc3.parquet"}'""")
     cfg = config()
-    rel = score(con, tmp_path / "cb3.parquet", tmp_path / "oc3.parquet", cfg)
+    rel = score(con, tmp_path / "cb3.parquet", tmp_path / "oc3.parquet", write_competitors(tmp_path / "cb3.parquet"), cfg)
     rows = {r[0]: dict(zip(rel.columns, r)) for r in rel.fetchall()}
     urban, rural, plain = rows["01031"], rows["01033"], rows["01035"]
     w = cfg["score_v1"]["urban_weight"]
@@ -204,3 +228,66 @@ def test_urban_unserved_households_are_discounted(tmp_path):
     assert abs(urban["fit"] - rural["fit"]) < 1e-9                                   # same inputs, same fit
     assert abs(urban["score"] - w * rural["score"]) < 1e-6
     assert rural["score_rank"] < urban["score_rank"]
+
+
+def test_competition_lowers_fit_where_options_are_many(tmp_path):
+    """Two counties alike in every input but competitive pressure: the contested one has the lower fit,
+    and with the competition weight at 0 they tie again."""
+    cb, oc, _ = make_county_inputs(tmp_path)
+    con = duckdb.connect()
+    con.execute(f"""COPY (SELECT * FROM read_parquet('{cb}') UNION ALL
+                   SELECT '01041', 'Quiet', 30000, 70000, 0.02, 0.60, NULL, NULL UNION ALL
+                   SELECT '01043', 'Contested', 30000, 70000, 0.02, 0.60, NULL, NULL)
+                   TO '{tmp_path / "cb4.parquet"}'""")
+    con.execute(f"""COPY (SELECT * FROM read_parquet('{oc}') UNION ALL
+                   SELECT '01041', 100, 0.5, 900 UNION ALL SELECT '01043', 100, 0.5, 900)
+                   TO '{tmp_path / "oc4.parquet"}'""")
+    cc = write_competitors(tmp_path / "cb4.parquet", {"01041": 0.1, "01043": 2.4})
+    cfg = config()
+    rows = {r[0]: dict(zip(rel.columns, r)) for rel in [score(con, tmp_path / "cb4.parquet", tmp_path / "oc4.parquet",
+                                                                cc, cfg)] for r in rel.fetchall()}
+    quiet, contested = rows["01041"], rows["01043"]
+    assert quiet["p_competition"] > contested["p_competition"]
+    assert contested["p_competition"] == cfg["score_v1"]["rank_floor"]       # the most contested county
+    assert quiet["fit"] > contested["fit"] and quiet["score_rank"] < contested["score_rank"]
+    # the input passes through the score with the flag and the raw values
+    assert contested["competitive_pressure"] == 2.4 and quiet["conversion_target"] is not None
+
+    import copy
+    cfg0 = copy.deepcopy(cfg)
+    cfg0["score_v1"]["weights"]["competition"] = 0
+    rows0 = {r[0]: dict(zip(rel.columns, r)) for rel in [score(con, tmp_path / "cb4.parquet", tmp_path / "oc4.parquet",
+                                                                 cc, cfg0)] for r in rel.fetchall()}
+    assert abs(rows0["01041"]["fit"] - rows0["01043"]["fit"]) < 1e-12
+
+
+def test_missing_competitor_row_is_insufficient_data(tmp_path):
+    cb, oc, _ = make_county_inputs(tmp_path)
+    con = duckdb.connect()
+    cc = write_competitors(cb)
+    con.execute(f"COPY (SELECT * FROM read_parquet('{cc}') WHERE county_fips <> '01013') TO '{tmp_path / 'cc5.parquet'}'")
+    rel = score(con, cb, oc, tmp_path / "cc5.parquet", config())
+    rows = {r[0]: dict(zip(rel.columns, r)) for r in rel.fetchall()}
+    assert rows["01013"]["tier"] == "Insufficient data" and rows["01013"]["score"] is None
+
+
+def test_sanity_prints_competition_sensitivity(tmp_path, monkeypatch, capsys):
+    import shutil
+
+    import pytest
+
+    from smm import sanity_v1
+
+    cb, oc, cc = make_county_inputs(tmp_path)
+    proc = tmp_path / "processed"
+    proc.mkdir()
+    for src, name in ((cb, "county_base"), (oc, "ookla_county"), (cc, "county_competitors")):
+        shutil.copy(src, proc / f"{name}.parquet")
+    score(duckdb.connect(), cb, oc, cc, config()).write_parquet(str(proc / "county_score_v1.parquet"))
+    monkeypatch.setattr(sanity_v1, "PROCESSED", proc)
+    with pytest.raises(SystemExit):          # the made-up data trips the 2% missing-data rule on purpose
+        sanity_v1.main()
+    out = capsys.readouterr().out
+    assert "Competition weight sensitivity" in out and "Tier moves at the config weight vs 0" in out
+    assert "Correlation of the need and competition percentiles" in out
+    assert "Largest conversion targets" in out and "Saturated satellite" in out

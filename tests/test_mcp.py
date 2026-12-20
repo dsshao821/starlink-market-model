@@ -126,7 +126,7 @@ def test_resources(m):
     assert set(header) <= set(DATA_DICTIONARY)
 
 
-def test_server_lists_four_read_only_tools_and_two_resources(m):
+def test_server_lists_five_read_only_tools_and_two_resources(m):
     server = build_server(m)
 
     async def go():
@@ -135,7 +135,8 @@ def test_server_lists_four_read_only_tools_and_two_resources(m):
         return tools, resources
 
     tools, resources = anyio.run(go)
-    assert sorted(t.name for t in tools) == ["compare_areas", "data_freshness", "explain_area", "top_markets"]
+    assert sorted(t.name for t in tools) == ["compare_areas", "competitor_view", "data_freshness", "explain_area",
+                                             "top_markets"]
     assert all(t.annotations.read_only_hint for t in tools)
     assert sorted(str(r.uri) for r in resources) == ["smm://data-dictionary", "smm://methodology"]
 

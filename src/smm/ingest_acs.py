@@ -2,7 +2,11 @@
 
 Each variable's label is checked against the API's own variable list before use,
 so a code that means something else in a new vintage fails loudly instead of quietly.
+
+    python -m smm.ingest_acs                       # acs.vintage from config -> acs_county.parquet
+    python -m smm.ingest_acs --pre-starlink        # competition.pre_starlink_acs_vintage -> acs_county_pre_starlink.parquet
 """
+import argparse
 import csv
 import os
 import sys
@@ -141,20 +145,32 @@ def to_parquet(rows: list[list[str]], out_path) -> int:
     return len(body)
 
 
-def main() -> None:
+# ACS files Connecticut by planning region from the 2022 vintage on; earlier ones use the 8 old counties.
+FIRST_CT_REGION_VINTAGE = 2022
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Pull ACS county tables")
+    ap.add_argument("--pre-starlink", action="store_true",
+                    help="pull competition.pre_starlink_acs_vintage instead (for the conversion-target flag)")
+    args = ap.parse_args(argv)
     key = os.environ.get("CENSUS_API_KEY")
     if not key:
         sys.exit("Set CENSUS_API_KEY in .env (see .env.example)")
-    year = config()["acs"]["vintage"]
+    cfg = config()
+    if args.pre_starlink:
+        year, out = int(cfg["competition"]["pre_starlink_acs_vintage"]), PROCESSED / "acs_county_pre_starlink.parquet"
+    else:
+        year, out = int(cfg["acs"]["vintage"]), PROCESSED / "acs_county.parquet"
     PROCESSED.mkdir(parents=True, exist_ok=True)
-    out = PROCESSED / "acs_county.parquet"
     with httpx.Client(timeout=60) as client:
         check_labels(client, year)
         rows = fetch(client, year, key)
-        towns = fetch_ct_towns(client, year, key)
-        ct_old = ct_towns_to_old_counties(towns, read_ct_crosswalk())
-        n = to_parquet(replace_ct_regions(rows, ct_old), out)
-    print(f"Wrote {n} counties to {out}")
+        if year >= FIRST_CT_REGION_VINTAGE:
+            towns = fetch_ct_towns(client, year, key)
+            rows = replace_ct_regions(rows, ct_towns_to_old_counties(towns, read_ct_crosswalk()))
+        n = to_parquet(rows, out)
+    print(f"Wrote {n} counties ({year - 4}-{year} 5-year) to {out}")
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ Attribution: Speedtest® by Ookla® Global Fixed and Mobile Network Performance 
 
 ## Other sources
 
-- FCC National Broadband Map data and Census ACS and boundary data are US government works in the public domain. `site/static/counties.geojson` holds only Census county outlines, names and FIPS codes.
+- FCC National Broadband Map data and Census ACS and boundary data are US government works in the public domain. `site/static/counties.geojson` holds only Census county outlines, names and FIPS codes. `site/sources/counties/county_providers.csv` holds only FCC provider names and coverage shares, so it is not Ookla-derived.
 - Census API use follows the Census Bureau's API terms. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.
 
 This is an unofficial personal project, not affiliated with or endorsed by SpaceX, Starlink or Ookla.
