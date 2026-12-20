@@ -83,7 +83,7 @@ A small, read-only [MCP](https://modelcontextprotocol.io) server lets Claude (or
 
 ![Claude Code answering three questions through the MCP server: Texas Push counties, why Okanogan County is Low priority, and Baltimore](docs/mcp-demo.gif)
 
-<sub>Recorded with [VHS](https://github.com/charmbracelet/vhs) from `docs/mcp-demo.tape` (`vhs docs/mcp-demo.tape`). Answers vary a little between runs; the numbers come from the tools.</sub>
+<sub>Recorded with [VHS](https://github.com/charmbracelet/vhs) from `docs/mcp-demo.tape` (`vhs docs/mcp-demo.tape`), then trimmed: each wait for an answer is cut to one second and the typing plays at double speed. Answers vary a little between runs; the numbers come from the tools.</sub>
 
 | Tool | Input | Returns |
 | --- | --- | --- |
