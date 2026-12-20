@@ -1,4 +1,4 @@
-.PHONY: acs fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site test
+.PHONY: acs fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
 
 acs:
 	uv run --env-file .env python -m smm.ingest_acs
@@ -46,6 +46,14 @@ site-dev:
 
 site:
 	cd site && npm run sources && npm run build
+
+# MCP server over stdio (Claude Desktop starts it for you; see the README).
+mcp:
+	uv run smm-mcp
+
+# Ask the server the questions in evals/mcp_eval.yaml and check the answers.
+eval:
+	uv run python -m smm.mcp_eval
 
 test:
 	uv run pytest -q
