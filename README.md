@@ -20,6 +20,8 @@ Where Starlink is available can't tell you where to sell it, because the FCC's b
 
 v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits for the capacity model (milestone 7).
 
+**Weekend 4 (MCP server).** The model can now be asked questions in plain English through a read-only MCP server, and every answer comes from fixed queries over the same committed files the site uses. Testing it against real questions found a quiet failure that unit tests on clean inputs missed: six independent cities (Baltimore, Richmond, St. Louis, Fairfax, Franklin and Roanoke) share a name with a county, and asking for just "Baltimore, MD" returned the county without saying a city existed. The server now asks which one is meant. The lesson is to check the model's answers against questions a person would actually ask, which is why 17 of them now run in CI on every pull request. The explanations also read their tier cutoffs from the build, so the text can't drift from the data if a threshold changes.
+
 ## Status
 
 | Milestone | State |
@@ -27,7 +29,7 @@ v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits f
 | 1. Data in (FCC county summaries + ACS) | done |
 | 2. Speeds and v1 score | done |
 | 3. Ship v1 site | done |
-| 4. MCP server | in progress |
+| 4. MCP server | done |
 | 5. Competitor layer | not started |
 | 6. Automation | not started |
 | 7. Capacity model | not started |
@@ -79,7 +81,9 @@ Pull request builds always run, as a check.
 
 A small, read-only [MCP](https://modelcontextprotocol.io) server lets Claude (or any MCP client) answer questions from the model, such as "Which Texas counties are Push tier?" or "Why is Okanogan County, WA only Low priority?". It reads the same committed files the site is built from, so it works right after cloning, with no pipeline run and no API keys.
 
-<!-- demo GIF: docs/mcp-demo.gif -->
+![Claude Code answering three questions through the MCP server: Texas Push counties, why Okanogan County is Low priority, and Baltimore](docs/mcp-demo.gif)
+
+<sub>Recorded with [VHS](https://github.com/charmbracelet/vhs) from `docs/mcp-demo.tape` (`vhs docs/mcp-demo.tape`), then trimmed: each wait for an answer is cut to one second and the typing plays at double speed. Answers vary a little between runs; the numbers come from the tools.</sub>
 
 | Tool | Input | Returns |
 | --- | --- | --- |
