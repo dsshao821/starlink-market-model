@@ -81,7 +81,9 @@ Pull request builds always run, as a check.
 
 A small, read-only [MCP](https://modelcontextprotocol.io) server lets Claude (or any MCP client) answer questions from the model, such as "Which Texas counties are Push tier?" or "Why is Okanogan County, WA only Low priority?". It reads the same committed files the site is built from, so it works right after cloning, with no pipeline run and no API keys.
 
-<!-- demo GIF: docs/mcp-demo.gif -->
+![Claude Code answering three questions through the MCP server: Texas Push counties, why Okanogan County is Low priority, and Baltimore](docs/mcp-demo.gif)
+
+<sub>Recorded with [VHS](https://github.com/charmbracelet/vhs) from `docs/mcp-demo.tape` (`vhs docs/mcp-demo.tape`). Answers vary a little between runs; the numbers come from the tools.</sub>
 
 | Tool | Input | Returns |
 | --- | --- | --- |
