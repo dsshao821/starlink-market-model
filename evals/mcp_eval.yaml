@@ -22,12 +22,12 @@
   question: Which Texas counties are Push tier?
   call: {tool: top_markets, args: {state: Texas, tier: Push, n: 50}}
   expect:
-    - {path: total_matching, equals: 22}
-    - {path: counties, length: 22}
+    - {path: total_matching, equals: 18}
+    - {path: counties, length: 18}
     - {path: "counties[*].state", all_equal: TX}
     - {path: "counties[*].tier", all_equal: Push}
     - {path: "counties[*].score", sorted: desc}
-    - {path: "counties[0].county_fips", equals: "48113"}   # Dallas
+    - {path: "counties[0].county_fips", equals: "48005"}   # Angelina
 
 - id: washington-grow
   question: What are the top 5 Grow counties in Washington state?
@@ -36,7 +36,7 @@
     - {path: total_matching, equals: 9}
     - {path: counties, length: 5}
     - {path: "counties[*].tier", all_equal: Grow}
-    - {path: "counties[0].county_fips", equals: "53039"}   # Klickitat
+    - {path: "counties[0].county_fips", equals: "53033"}   # King
     - {path: note, contains: "top 5 of 9"}
 
 - id: why-los-angeles
@@ -83,7 +83,7 @@
     - {path: counties, length: 2}
     - {path: "counties[0].county_fips", equals: "53033"}
     - {path: "counties[1].tier", equals: "Low priority"}
-    - {path: "highest_score.county_fips", equals: "53033"}
+    - {path: "highest_score.county_fips", equals: "53047"}   # Okanogan outscores King on market size
     - {path: "strongest_by_input.Need", equals: "53047"}
 
 - id: freshness
@@ -137,7 +137,7 @@
   call: {tool: explain_area, args: {area: "Richmond city, VA"}}
   expect:
     - {path: county_fips, equals: "51760"}
-    - {path: national_rank, equals: 2667}
+    - {path: national_rank, equals: 2678}
 
 - id: too-many-requested
   question: Give me the top 100 counties.
@@ -150,4 +150,4 @@
   call: {tool: explain_area, args: {area: "Lincoln Parish, LA"}}
   expect:
     - {path: county_fips, equals: "22061"}
-    - {path: national_rank, equals: 779}
+    - {path: national_rank, equals: 683}

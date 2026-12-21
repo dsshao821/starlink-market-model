@@ -89,7 +89,7 @@ def test_without_the_pre_starlink_pull(tmp_path):
 
 def test_wrong_technology_label_lists_the_real_ones(tmp_path):
     cfg = cfg_for_fixtures()
-    cfg["competition"]["technology_labels"]["fixed_wireless"] = "All Fixed Wireless"
+    cfg["competition"]["technology_labels"]["fixed_wireless"] = "Any Fixed Wireless"   # not an FCC row name
     with pytest.raises(SystemExit) as e:
         run(tmp_path, cfg=cfg)
-    assert "All Fixed Wireless" in str(e.value) and "Any Fixed Wireless" in str(e.value)
+    assert "Any Fixed Wireless" in str(e.value) and "All Fixed Wireless" in str(e.value)

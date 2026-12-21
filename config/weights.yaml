@@ -55,8 +55,8 @@ competition:
   technology_labels:
     cable: "Cable"
     fiber: "Fiber"
-    fixed_wireless: "Any Fixed Wireless"        # one row covering licensed, unlicensed and licensed-by-rule
-    cable_or_fiber: "Any Cable or Fiber"        # one row: locations with cable or fiber (no double count)
+    fixed_wireless: "All Fixed Wireless"        # one row covering licensed, unlicensed and licensed-by-rule
+    cable_or_fiber: "Cable/Fiber"        # one row: locations with cable or fiber (no double count)
   # competitive pressure = expected terrestrial 100/20 options per home:
   #   cable share + fiber share + fixed_wireless_weight x fixed wireless share (each at 100/20)
   fixed_wireless_weight: 1.5      # fixed wireless counts extra: it sells to the same exurban and rural homes
