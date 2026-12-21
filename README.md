@@ -1,5 +1,7 @@
 # Starlink market model (unofficial)
 
+[![data freshness](docs/freshness.svg)](docs/freshness.json)
+
 **Where should Starlink sell next, and where should it hold back?** A public, reproducible model that scores US counties (and later Starlink-cell-sized hexes) on unmet demand, ability to pay, competition and likely network capacity.
 
 > Unofficial personal project. Not affiliated with or endorsed by SpaceX or Starlink.
@@ -35,7 +37,7 @@ A separate flag marks 165 counties as conversion targets: their satellite share 
 | 3. Ship v1 site | done |
 | 4. MCP server | done |
 | 5. Competitor layer | done |
-| 6. Automation | not started |
+| 6. Automation | done |
 | 7. Capacity model | not started |
 | 8. Polish | not started |
 
@@ -58,6 +60,8 @@ make score                    # v1 score and tiers -> data/processed/county_scor
 make sanity                   # hard checks, then top 25, bottom 25 and counties you know
 make test
 make eval                     # ask the MCP server the questions in evals/mcp_eval.yaml
+make freshness                # is the committed build on the newest FCC, ACS and Ookla releases?
+make rebuild                  # after a new release: every step above from acs to eval, plus the badge
 ```
 
 ### Site
@@ -72,16 +76,34 @@ make site-dev                 # preview at http://localhost:3000/starlink-market
 
 `make site-data` writes `site/sources/counties/county_score.csv`, `site/sources/meta/build_info.csv` and `site/static/counties.geojson`. Commit those three files so GitHub can build the site without the pipeline. `make site-sample` writes made-up counties instead, for checking page changes; don't commit that output.
 
-GitHub Actions builds the site on every pull request, manual run and push to main (`.github/workflows/site.yml`). Two repo variables (Settings > Secrets and variables > Actions > Variables) control publishing:
+GitHub Actions builds the site on every pull request, every manual run and every push to main that changes something under `site/` (`.github/workflows/site.yml`). A push that only changes the README or the code doesn't rebuild it. Two repo variables (Settings > Secrets and variables > Actions > Variables) control publishing:
 
 | Variable | Value | Effect |
 | --- | --- | --- |
 | `SITE_PUBLISH` | `true` | A run on main deploys to GitHub Pages. Anything else: build only, never publish. |
-| `SITE_AUTO_DEPLOY` | `false` | A push to main does nothing. Publish by hand with Actions > site > Run workflow, or `gh workflow run site.yml`. Unset or `true`: every push to main builds and deploys. |
+| `SITE_AUTO_DEPLOY` | `false` | A push to main does nothing. Publish by hand with Actions > site > Run workflow, or `gh workflow run site.yml`. Unset or `true`: every push to main that changes `site/` builds and deploys, so a merged rebuild goes live on its own. |
 
 Pull request builds always run, as a check.
 
 **Live site:** https://dsshao821.github.io/starlink-market-model/
+
+## Automation
+
+Three scheduled GitHub Actions workflows keep the model current. They start once this is on main.
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| `data-check` | 15:23 UTC on the 3rd of each month, or by hand | Checks whether the FCC, Census ACS or Ookla has published data newer than the committed build (`make freshness`), commits the result to `docs/freshness.json` and the badge above, and opens an issue labelled `data-update` with the rebuild steps when something is new. It closes the issue once the build catches up, and fails if a source can't be checked. |
+| `celestrak` | 13:17 UTC every day, or by hand | Downloads CelesTrak's Starlink orbital elements once and commits counts by shell to the `celestrak-snapshots` branch: `starlink_daily.csv` (satellites at operating altitude per inclination band, one row a day) and `starlink_shells_latest.csv`. The capacity model (milestone 7) reads them. |
+| `site` | Every push to main that changes `site/` | Rebuilds and redeploys the site (see Site). |
+
+**What isn't automated: the rebuild itself.** The FCC files are downloaded by hand and stay on your machine, so when the `data-update` issue opens: set the new release in `config/weights.yaml` (the issue lists the lines), download new FCC files if the FCC is the new one, run `make rebuild`, and open a pull request with the files under `site/sources/`, `site/static/counties.geojson` and `docs/freshness.*`. Merging it redeploys the site.
+
+**The FCC check needs an API token.** The FCC lists its release dates only through its public data API, which needs an FCC National Broadband Map account. Add `FCC_USERNAME` and `FCC_API_TOKEN` as repository secrets (Settings > Secrets and variables > Actions). Without them the FCC shows as "not checked" (the badge says so) and the next as-of date is printed instead. The ACS and Ookla checks need no key.
+
+**CelesTrak.** Its [usage policy](https://celestrak.org/usage-policy.php) allows one download per data update (every 2 hours), asks for CSV and says to stop at any refusal. The workflow downloads once a day with no retry, `smm.celestrak` refuses to download again within 2 hours, and any non-200 answer fails the run, so GitHub emails you. GitHub's runners share IP addresses, so a 403 can mean someone else on the same address took this update; the next day's run usually works. Only derived counts are kept.
+
+GitHub pauses scheduled workflows in a public repo after 60 days without activity. If that happens, re-enable them under Actions.
 
 ## Ask it questions (MCP server)
 
@@ -122,7 +144,7 @@ If Claude Desktop can't find `uv`, put its full path (from `which uv`) in `comma
 | Census ACS 5-year (2015-2019) | satellite subscriptions before Starlink (conversion-target flag) | public domain; Census API terms |
 | Ookla open data, fixed tiles (2026 Q3) | median download per county | CC BY-NC-SA 4.0 |
 | Census cartographic county boundaries (2021, 1:500k) | assigning Ookla tiles to counties | public domain |
-| CelesTrak GP data (milestone 6) | Starlink orbital elements | CelesTrak usage policy |
+| CelesTrak GP data (daily, from milestone 6) | Starlink satellites by orbital shell | free; [usage policy](https://celestrak.org/usage-policy.php) |
 
 ## Method, assumptions and limits
 

@@ -7,7 +7,7 @@ Read-only. Four tools over the county scores the site uses, plus two resources:
 - compare_areas(areas)           2 to 5 counties side by side
 - competitor_view(area)          100/20 by technology, providers by name, competitive pressure and
                                  the conversion-target flag (weekend 5)
-- data_freshness()               as-of dates and row counts per source
+- data_freshness()               as-of dates, row counts and the last release check per source
 - smm://methodology, smm://data-dictionary
 
 Run it with `uv run smm-mcp` (stdio, for Claude Desktop or Claude Code). See the README.
@@ -117,7 +117,8 @@ def build_server(model: Model | None = None) -> MCPServer:
     @server.tool(annotations=READ_ONLY)
     @friendly
     def data_freshness() -> dict[str, Any]:
-        """When the data was built, the as-of date of each source, and how many counties each covers."""
+        """When the data was built, the as-of date of each source, how many counties each covers, and
+        the last monthly check for newer source releases."""
         return m.data_freshness()
 
     @server.resource("smm://methodology", name="methodology", mime_type="text/markdown",

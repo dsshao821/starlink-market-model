@@ -1,0 +1,84 @@
+# Weekend 6: once a month, check whether the FCC, Census ACS or Ookla has published data newer
+# than the committed build (python -m smm.freshness). It never downloads the data itself.
+#
+# - Commits the result to docs/freshness.json and the README badge docs/freshness.svg.
+# - When a newer release is out, opens (or updates) one issue labelled data-update with the
+#   rebuild steps, and closes it once the build is on the newest releases.
+# - Fails when a source couldn't be checked, so a person hears about it.
+#
+# The FCC check needs two repository secrets from an FCC National Broadband Map account
+# (Settings > Secrets and variables > Actions): FCC_USERNAME and FCC_API_TOKEN. Without them the
+# FCC is reported as "not checked" and everything else still runs.
+name: data-check
+
+on:
+  schedule:
+    - cron: "23 15 3 * *"   # 15:23 UTC on the 3rd of each month
+  workflow_dispatch:
+
+permissions:
+  contents: write   # commit docs/freshness.*
+  issues: write     # the data-update issue
+
+concurrency:
+  group: data-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Check for newer releases
+        id: check
+        continue-on-error: true
+        shell: bash
+        env:
+          FCC_USERNAME: ${{ secrets.FCC_USERNAME }}
+          FCC_API_TOKEN: ${{ secrets.FCC_API_TOKEN }}
+        run: uv run python -m smm.freshness --write --issue-body "$RUNNER_TEMP/issue.md" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the report and badge
+        if: steps.check.outputs.status != ''
+        run: |
+          git add docs/freshness.json docs/freshness.svg
+          if git diff --cached --quiet; then echo "No change to commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Monthly data check: ${{ steps.check.outputs.status }}"
+          git push
+
+      - name: Open or update the data-update issue
+        if: steps.check.outputs.status == 'update_available'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.check.outputs.title }}
+        run: |
+          gh label create data-update --color FBCA04 --description "A newer source release is out" --force
+          n=$(gh issue list --label data-update --state open --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then
+            gh issue edit "$n" --title "$TITLE" --body-file "$RUNNER_TEMP/issue.md"
+          else
+            gh issue create --title "$TITLE" --label data-update --body-file "$RUNNER_TEMP/issue.md"
+          fi
+
+      - name: Close the data-update issue once the build is current
+        if: steps.check.outputs.status == 'current'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --label data-update --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The monthly check found the build on the newest releases."
+          done
+
+      - name: Fail if a source couldn't be checked
+        if: steps.check.outcome == 'failure'
+        run: |
+          echo "::error::A source couldn't be checked. See the step summary."
+          exit 1

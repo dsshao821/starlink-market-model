@@ -1,17 +1,23 @@
-# Builds the Evidence site on pull requests, on manual runs and on pushes to main.
+# Builds the Evidence site on pull requests, on manual runs and on pushes to main that change
+# the site (anything under site/, including the committed data, or this file). A push that only
+# touches the README, the pipeline code or the MCP server doesn't rebuild the site.
 # Two repo variables (Settings > Secrets and variables > Actions > Variables) control it:
 #   SITE_PUBLISH      "true" lets a run on main deploy to GitHub Pages. Anything else
 #                     (or unset) means the site is built as a check but never published.
 #   SITE_AUTO_DEPLOY  "false" makes a push to main do nothing, so only a manual run
 #                     (Actions > site > Run workflow, or `gh workflow run site.yml`) builds
-#                     and deploys. "true" or unset keeps the default: every push to main
-#                     builds and, if SITE_PUBLISH is "true", deploys.
+#                     and deploys. "true" or unset keeps the default: every push to main that
+#                     changes the site builds and, if SITE_PUBLISH is "true", deploys. That is
+#                     how a merged rebuild reaches the live site on its own.
 # Pull request builds are unaffected by SITE_AUTO_DEPLOY, so they still act as a check.
 name: site
 
 on:
   push:
     branches: [main]
+    paths:
+      - "site/**"
+      - ".github/workflows/site.yml"
   pull_request:
   workflow_dispatch:
 
