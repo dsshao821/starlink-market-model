@@ -99,3 +99,20 @@ sanity:
     "53047": Okanogan, WA
     "02290": Yukon-Koyukuk, AK
     "48301": Loving, TX
+
+celestrak:
+  # Weekend 6: the daily snapshot (smm.celestrak, .github/workflows/celestrak.yml).
+  # Usage policy: https://celestrak.org/usage-policy.php. GP data updates every 2 hours and each
+  # update may be downloaded once; CSV is about a third the size of JSON; stop on any non-200.
+  url: "https://celestrak.org/NORAD/elements/gp.php?GROUP=STARLINK&FORMAT=csv"
+  min_hours_between_downloads: 2  # never download twice within one CelesTrak update
+  operating_altitude_min_km: 400  # below this a satellite is still raising its orbit or coming down
+  stale_epoch_days: 7             # element sets older than this are counted as stale
+  # Inclination bands in degrees, [from, to). Starlink's shells sit near 33, 43, 53 (53.0 and 53.2), 70 and 97.6.
+  # The capacity model (milestone 7) turns these into satellites over each latitude.
+  inclination_bands:
+    "33": [30, 38]
+    "43": [38, 48]
+    "53": [48, 60]
+    "70": [60, 80]
+    "97": [80, 100]

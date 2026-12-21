@@ -1,0 +1,26 @@
+{
+  "checked_on": "2026-12-21",
+  "build_date": "2026-12-20",
+  "status": "pending",
+  "note": "Placeholder until the first run of the monthly data-check workflow.",
+  "sources": [
+    {
+      "source": "fcc",
+      "name": "FCC National Broadband Map",
+      "in_build": "2026-06-30",
+      "state": "not_checked"
+    },
+    {
+      "source": "acs",
+      "name": "Census ACS 5-year",
+      "in_build": "2020-2024 5-year",
+      "state": "not_checked"
+    },
+    {
+      "source": "ookla",
+      "name": "Ookla open data, fixed tiles",
+      "in_build": "2026 Q3",
+      "state": "not_checked"
+    }
+  ]
+}

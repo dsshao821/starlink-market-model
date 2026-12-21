@@ -1,7 +1,8 @@
 # FCC files (download by hand)
 
-The National Broadband Map's download page needs a browser, so these are manual for now
-(milestone 6 automates them). From the map's Data Download page, pick the newest
+The National Broadband Map's download page needs a browser, so these are manual. The monthly
+`data-check` workflow tells you when a newer "As of" date is out (with an FCC API token, see the
+README's Automation section). From the map's Data Download page, pick the newest
 "As of" date, then the nationwide files:
 
 | Save as | File on the download page |

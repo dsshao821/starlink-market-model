@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import json
 import math
 import os
 import re
@@ -32,6 +33,7 @@ from smm.paths import ROOT, config
 
 DATA_DIR = ROOT / "site" / "sources"
 METHODOLOGY_MD = ROOT / "site" / "pages" / "methodology.md"
+RELEASE_CHECK = ROOT / "docs" / "freshness.json"   # written by the monthly data-check workflow
 
 TIERS = ("Push", "Grow", "Low priority")
 TIER_ALIASES = {"push": "Push", "grow": "Grow", "low": "Low priority", "low priority": "Low priority",
@@ -503,6 +505,8 @@ class Model:
                                    "cadence": "fixed: chosen to end before Starlink's October 2020 public beta"})
             out["weights"]["competition"] = float(i["w_competition"])
             out["conversion_targets"] = int(i["conversion_targets"])
+        if check := release_check():
+            out["release_check"] = check
         return out
 
     # ---------- resources ----------
@@ -536,6 +540,25 @@ class Model:
                           "(terrestrial, starlink, gso_satellite, other_leo), wireless_carrier (T-Mobile, Verizon or "
                           "AT&T) and coverage (share of the county's homes the provider covers, any speed)."]
         return "\n".join(lines) + "\n"
+
+
+def release_check(path: Path = RELEASE_CHECK) -> dict | None:
+    """The last monthly check for newer source releases (docs/freshness.json), if there is one."""
+    try:
+        r = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if r.get("status") == "pending":
+        return {"checked_on": None, "status": "not run yet"}
+    words = {"current": "on the newest release", "update_available": "a newer release is out",
+             "not_checked": "not checked", "error": "check failed"}
+    return {
+        "checked_on": r.get("checked_on"),
+        "status": {"current": "build is on the newest releases", "update_available": "a newer release is out",
+                   "error": "a check failed"}.get(r.get("status"), r.get("status")),
+        "sources": [{"source": s.get("name"), "in_build": s.get("in_build"), "newest": s.get("latest"),
+                     "state": words.get(s.get("state"), s.get("state"))} for s in r.get("sources", [])],
+    }
 
 
 def _r(v, digits):

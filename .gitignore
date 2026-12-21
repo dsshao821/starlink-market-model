@@ -8,3 +8,4 @@ data/raw/**/*.zip
 data/raw/**/*.parquet
 data/raw/**/*.part
 data/processed/
+data/celestrak/

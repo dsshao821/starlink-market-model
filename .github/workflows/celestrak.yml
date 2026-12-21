@@ -1,0 +1,63 @@
+# Weekend 6: once a day, count Starlink satellites by orbital shell from CelesTrak
+# (python -m smm.celestrak) and commit the counts to the celestrak-snapshots branch.
+#
+# CelesTrak's usage policy (https://celestrak.org/usage-policy.php): GP data updates every
+# 2 hours and each update may be downloaded once; ask for CSV; stop on any non-200 answer and
+# tell a person. So this runs once a day, downloads once with no retry, and fails on any
+# refusal (GitHub then emails the repo owner). Only derived counts are committed, not the
+# raw element sets, and they go to their own branch so main's history stays clean.
+name: celestrak
+
+on:
+  schedule:
+    - cron: "17 13 * * *"   # 13:17 UTC every day
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push to the celestrak-snapshots branch
+
+concurrency:
+  group: celestrak
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the snapshot branch
+        run: |
+          if git ls-remote --exit-code --heads origin celestrak-snapshots > /dev/null; then
+            git fetch --depth=1 origin celestrak-snapshots
+            git worktree add -B celestrak-snapshots snapshots FETCH_HEAD
+          else
+            git worktree add --orphan -b celestrak-snapshots snapshots
+          fi
+          if [ ! -f snapshots/README.md ]; then
+            printf '%s\n' \
+              "# CelesTrak Starlink snapshots" "" \
+              "Written once a day by the celestrak workflow on main (\`python -m smm.celestrak\`)." "" \
+              "- \`starlink_daily.csv\`: satellites listed, how many are at operating altitude, and how many of those are in each inclination band." \
+              "- \`starlink_shells_latest.csv\`: the latest day's satellites by inclination band and 50 km altitude band." "" \
+              "Counts derived from CelesTrak GP data (https://celestrak.org), downloaded once a day under its usage policy." \
+              > snapshots/README.md
+          fi
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Download once and count shells
+        run: uv run python -m smm.celestrak --out snapshots
+
+      - name: Commit the counts
+        working-directory: snapshots
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "No change to commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "CelesTrak Starlink snapshot $(date -u +%F)"
+          git push origin HEAD:refs/heads/celestrak-snapshots
