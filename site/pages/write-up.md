@@ -64,14 +64,14 @@ Of <Value data={info} column=scored fmt="#,##0" /> scored counties, <Value data=
 
 ## How the score works
 
-Every input becomes a percentile across counties. **Need** is the share of locations without terrestrial 100/20 Mbps, blended with slow Ookla speed tests. **Ability to pay** is median household income, halved below <Value data={info} column=income_floor fmt=usd0 />. **Headroom** is a low share of households already on satellite internet. Fit is their weighted geometric mean (<Value data={info} column=w_need />, <Value data={info} column=w_ability /> and <Value data={info} column=w_headroom />), so a county can't hide a weak input behind a strong one. Score is unserved households times fit. The [methodology](/methodology) has the tier rules and the data sources.
+Every input becomes a percentile across counties. **Need** is the share of locations without terrestrial 100/20 Mbps, blended with slow Ookla speed tests. **Ability to pay** is median household income, halved below <Value data={info} column=income_floor fmt=usd0 />. **Headroom** is a low share of households already on satellite internet. **Competition** is a low number of cable, fiber and fixed wireless 100/20 options per home, with fixed wireless counted extra. Fit is their weighted geometric mean (relative weights <Value data={info} column=w_need />, <Value data={info} column=w_ability />, <Value data={info} column=w_headroom /> and <Value data={info} column=w_competition />), so a county can't hide a weak input behind a strong one. Score is unserved households times fit. The [methodology](/methodology) has the tier rules and the data sources.
 
 ## What's uncertain
 
 - **Provider filings.** FCC availability is self-reported. A few counties look wrong, and the model leaves them as filed rather than guessing.
 - **Speed tests.** Ookla data covers all fixed internet, not Starlink, and tests cluster where people test, so it gets only 30% of the need input.
 - **Capacity.** The biggest gap. Starlink has run waitlists and congestion charges in some regions, so a county with strong demand may be one to hold, not push. That needs a capacity model, which is the next big piece; until then nothing is in the Hold tier.
-- **Competition.** Fixed wireless and new fiber funded by state broadband grants will change who wins where. A competitor layer is planned.
+- **Competition.** Fixed wireless and cable and fiber now count in the score, but provider counts are at any speed, and new fiber funded by state broadband grants isn't in yet. Both need location-level data, which comes with the capacity model.
 
 ## What Starlink's own data would change
 

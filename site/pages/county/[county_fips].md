@@ -24,9 +24,46 @@ union all
 select 3, 'Headroom', p_headroom, 'Low existing satellite subscription share'
 from counties.county_score where county_fips = '${params.county_fips}'
 union all
-select 4, 'Market size', p_market, 'Unserved households, urban ones weighted down (not part of fit)'
+select 4, 'Competition', p_competition, 'Few cable, fiber or fixed wireless 100/20 options per home'
+from counties.county_score where county_fips = '${params.county_fips}'
+union all
+select 5, 'Market size', p_market, 'Unserved households, urban ones weighted down (not part of fit)'
 from counties.county_score where county_fips = '${params.county_fips}'
 order by sort
+```
+
+```sql county_competition
+select 1 as sort, 'Homes offered cable at 100/20 Mbps' as measure, share_cable_100_20::double as value, 'pct0' as fmt_name
+from counties.county_score where county_fips = '${params.county_fips}'
+union all select 2, 'Homes offered fiber at 100/20 Mbps', share_fiber_100_20, 'pct0'
+from counties.county_score where county_fips = '${params.county_fips}'
+union all select 3, 'Homes offered fixed wireless at 100/20 Mbps', share_fixed_wireless_100_20, 'pct0'
+from counties.county_score where county_fips = '${params.county_fips}'
+union all select 4, 'Competitive pressure (100/20 options per home, fixed wireless x1.5)', competitive_pressure, 'num2'
+from counties.county_score where county_fips = '${params.county_fips}'
+union all select 5, 'Terrestrial providers covering 10%+ of homes (any speed)', terrestrial_providers, 'num0'
+from counties.county_score where county_fips = '${params.county_fips}'
+union all select 6, 'Households on satellite internet in 2015-2019, before Starlink', satellite_share_pre_starlink, 'pct1'
+from counties.county_score where county_fips = '${params.county_fips}'
+order by sort
+```
+
+```sql county_providers
+select provider,
+       case kind when 'terrestrial' then case when wireless_carrier then 'Terrestrial (national wireless carrier)'
+                                               else 'Terrestrial' end
+                 when 'starlink' then 'Starlink'
+                 when 'gso_satellite' then 'High-orbit satellite'
+                 else 'Other low-orbit satellite' end as kind,
+       coverage
+from counties.county_providers
+where county_fips = '${params.county_fips}'
+order by kind = 'Starlink', coverage desc, provider
+```
+
+```sql conversion
+select lower(cast(conversion_target as varchar)) as flag
+from counties.county_score where county_fips = '${params.county_fips}'
 ```
 
 ```sql county_facts
@@ -63,7 +100,7 @@ from counties.county_score where county_fips = '${params.county_fips}'
 
 ## How it compares with other counties
 
-Each input is a percentile across all scored counties: 1.0 is the highest in the country. Fit combines need, ability to pay and headroom; score is market size times fit.
+Each input is a percentile across all scored counties: 1.0 is the highest in the country. Fit combines need, ability to pay, headroom and competition; score is market size times fit.
 
 <BarChart
     data={county_inputs}
@@ -89,6 +126,27 @@ Each input is a percentile across all scored counties: 1.0 is the highest in the
 This county has too few Ookla speed tests, so need comes from the FCC data alone.
 
 {/if}
+
+## Competition
+
+{#if conversion[0].flag === 'true'}
+
+**Conversion target.** Many households here were on satellite internet before Starlink sold to consumers (Viasat, HughesNet and similar), and few homes can get cable or fiber at 100/20. This is a flag, not part of the score.
+
+{/if}
+
+<DataTable data={county_competition} rows=all>
+    <Column id=measure title="Measure" />
+    <Column id=value title="Value" fmtColumn=fmt_name />
+</DataTable>
+
+Providers below cover the share of homes shown at any speed, from the FCC provider summary. The largest terrestrial providers are listed, up to 10, with every satellite one.
+
+<DataTable data={county_providers} rows=all>
+    <Column id=provider title="Provider" />
+    <Column id=kind title="Kind" />
+    <Column id=coverage title="Share of homes" fmt=pct0 />
+</DataTable>
 
 {:else}
 

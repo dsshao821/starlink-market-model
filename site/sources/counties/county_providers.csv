@@ -33963,7 +33963,6 @@ county_fips,provider,kind,wireless_carrier,coverage
 53063,EchoStar Corporation,gso_satellite,False,1.0
 53063,Space Exploration Technologies Corp.,starlink,False,1.0
 53063,"Viasat, Inc.",gso_satellite,False,1.0
-53063,"Hughes Computer Services, Inc.",gso_satellite,False,0.001
 53065,"Declaration Networks Group, Inc.",terrestrial,False,0.813
 53065,"Lumen Technologies, Inc.",terrestrial,False,0.519
 53065,Charter Communications,terrestrial,False,0.288
@@ -33977,7 +33976,6 @@ county_fips,provider,kind,wireless_carrier,coverage
 53065,EchoStar Corporation,gso_satellite,False,1.0
 53065,Space Exploration Technologies Corp.,starlink,False,1.0
 53065,"Viasat, Inc.",gso_satellite,False,1.0
-53065,"Hughes Computer Services, Inc.",gso_satellite,False,0.0
 53067,Comcast Corporation,terrestrial,False,0.917
 53067,"Lumen Technologies, Inc.",terrestrial,False,0.723
 53067,"T-Mobile USA, Inc.",terrestrial,True,0.649
@@ -34039,7 +34037,6 @@ county_fips,provider,kind,wireless_carrier,coverage
 53075,EchoStar Corporation,gso_satellite,False,1.0
 53075,Space Exploration Technologies Corp.,starlink,False,1.0
 53075,"Viasat, Inc.",gso_satellite,False,1.0
-53075,"Hughes Computer Services, Inc.",gso_satellite,False,0.0
 53077,Advanced Internet,terrestrial,False,0.9
 53077,PocketiNet Communications Inc.,terrestrial,False,0.847
 53077,Charter Communications,terrestrial,False,0.803

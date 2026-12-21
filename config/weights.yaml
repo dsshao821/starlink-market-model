@@ -66,7 +66,8 @@ competition:
   # Matched against the provider name, lower case. Starlink is found as in weekend 1 (fcc.starlink_provider_id
   # or the provider list). Anything else that isn't satellite counts as terrestrial.
   satellite_names:
-    gso: ["viasat", "hughes", "echostar"]       # older high-orbit satellite (FCC code 60)
+    gso: ["viasat", "echostar", "hughesnet", "hughes network"]   # older high-orbit satellite (FCC code 60).
+                                                # Not bare "hughes": Hughes Computer Services is a local ISP
     other_leo: ["kuiper", "amazon leo"]         # low-orbit rivals other than Starlink
   # The three national wireless carriers that sell home fixed wireless (Verizon and AT&T also sell wired service,
   # and the provider summary can't tell which a county gets)

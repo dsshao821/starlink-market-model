@@ -56,8 +56,9 @@ def test_provider_counts_and_kinds(tmp_path):
     # LA: ExampleNet (two provider_ids, one name) and T-Mobile; Starlink, Viasat and HughesNet are satellite
     assert la["terrestrial_providers"] == 2 and la["wireless_carrier_providers"] == 1
     assert la["gso_satellite_providers"] == 2
-    # Yukon's only terrestrial provider covers 5% of homes, under the 10% bar; T-Mobile's 0% row is dropped
-    assert yk["terrestrial_providers"] == 0 and yk["gso_satellite_providers"] == 1
+    # Yukon: the WISP covers 5% of homes, under the 10% bar, and T-Mobile's 0% row is dropped. Hughes Computer
+    # Services is a local ISP, not HughesNet, so it is terrestrial (the real FCC list has one)
+    assert yk["terrestrial_providers"] == 1 and yk["gso_satellite_providers"] == 1
     prov = {(r[0], r[1]): r for r in con.execute(
         "SELECT county_fips, provider, kind, wireless_carrier, coverage, provider_ids FROM comp_providers").fetchall()}
     assert prov[("06037", "Starlink")][2] == "starlink"
@@ -65,6 +66,7 @@ def test_provider_counts_and_kinds(tmp_path):
     assert prov[("06037", "ExampleNet")][4:] == (0.80, 2)              # largest coverage of the two ids
     assert prov[("06037", "T-Mobile Home Internet")][3] is True
     assert prov[("02290", "Tiny Rural WISP LLC")][2] == "terrestrial"   # no brand name: holding company
+    assert prov[("02290", "Hughes Computer Services Inc.")][2] == "terrestrial"
     assert ("02290", "T-Mobile Home Internet") not in prov
     assert not any(k[1] == "ExampleNet" and k[0] == "06037" and v[2] != "terrestrial" for k, v in prov.items())
 

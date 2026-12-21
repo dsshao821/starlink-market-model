@@ -2,7 +2,7 @@
 # answer must contain. `make eval` starts the server over stdio, makes every call and checks it.
 # CI runs it on every pull request against the committed site data (the real build).
 #
-# Expected values come from the build of 2026-12-13. When you rebuild with new data
+# Expected values come from the build of 2026-12-20 (weekend 5). When you rebuild with new data
 # (make score && make site-data), facts like ranks and counts can move: rerun `make eval`, check
 # each failure is a real change and not a bug, then update the number here in the same commit.
 #
@@ -151,3 +151,49 @@
   expect:
     - {path: county_fips, equals: "22061"}
     - {path: national_rank, equals: 683}
+
+# ---- weekend 5: competitor layer ----
+
+- id: competitor-okanogan
+  question: Who competes with Starlink in Okanogan County, WA, and is it a conversion target?
+  call: {tool: competitor_view, args: {area: "Okanogan County, WA"}}
+  expect:
+    - {path: county_fips, equals: "53047"}
+    - {path: conversion_target.flag, equals: true}
+    - {path: conversion_target.why, contains: "before Starlink"}
+    - {path: "providers.wireless_carriers", contains: "T-Mobile USA, Inc."}
+    - {path: "providers.terrestrial[0].provider", equals: "Okanogan County PUD No. 1"}
+    - {path: "providers.satellite[*].kind", contains: "high-orbit satellite"}
+    - {path: competitive_pressure.percentile, at_least: 0.75}          # little competition
+
+- id: competitor-los-angeles
+  question: How contested is Los Angeles County?
+  call: {tool: competitor_view, args: {area: "06037"}}
+  expect:
+    - {path: conversion_target.flag, equals: false}
+    - {path: competitive_pressure.value, at_least: 2}                  # over two 100/20 options per home
+    - {path: competitive_pressure.effect, contains: "lowered fit"}
+    - {path: "technologies_at_100_20.cable_or_fiber", at_least: 0.9}
+    - {path: providers.wireless_carriers, length: 3}
+
+- id: conversion-targets
+  question: Which counties are the best conversion targets nationally?
+  call: {tool: top_markets, args: {conversion_target: true, n: 3}}
+  expect:
+    - {path: total_matching, equals: 165}
+    - {path: "counties[*].conversion_target", all_equal: true}
+    - {path: "counties[0].county_fips", equals: "01019"}               # Cherokee County, AL
+
+- id: conversion-unknown
+  question: Is Chugach Census Area, Alaska a conversion target?
+  call: {tool: competitor_view, args: {area: "Chugach Census Area, AK"}}
+  expect:
+    - {path: conversion_target.why, contains: "Unknown"}               # created in 2019, so no ACS 2015-2019 row
+
+- id: explain-has-competition
+  question: How does competition affect Los Angeles County's fit?
+  call: {tool: explain_area, args: {area: "Los Angeles County, CA"}}
+  expect:
+    - {path: "inputs[input=Competition].percentile", at_most: 0.3}
+    - {path: "inputs[input=Competition].effect_on_fit", at_most: 0.99}
+    - {path: "inputs[input=Competition].raw.terrestrial_providers", at_least: 5}

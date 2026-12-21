@@ -7,7 +7,7 @@
 
 ## Takeaway
 
-Where Starlink is available can't tell you where to sell it, because the FCC's broadband map lists it almost everywhere. In at least 9 of 10 US counties, Starlink's listed residential coverage rounds to 100%. Only 3 of 3,232 counties fall below 70%, at about 1% each, and why is still unconfirmed (see Known data issues). So coverage stays out of the score. The v1 model ranks counties on what does vary: unmet demand, ability to pay and headroom (how little satellite service is already in use). Competing service is planned for milestone 5 and network capacity for milestone 7.
+Where Starlink is available can't tell you where to sell it, because the FCC's broadband map lists it almost everywhere. In at least 9 of 10 US counties, Starlink's listed residential coverage rounds to 100%. Only 3 of 3,232 counties fall below 70%, at about 1% each, and why is still unconfirmed (see Known data issues). So coverage stays out of the score. The v1 model ranks counties on what does vary: unmet demand, ability to pay and headroom (how little satellite service is already in use). Competition joined the score in milestone 5, and network capacity comes in milestone 7.
 
 **Weekend 2 (v1 score).** Ranking by unserved households alone let big, well-served metros lead: at full weight, 18 of the top 25 counties were already at least 94% served by terrestrial 100/20, and Los Angeles ranked first. Its gap appears to be mostly scattered urban addresses, not a lack of options. So urban unserved households now count at 0.25 of a rural one. At that weight, 9 of the top 25 are 94%+ served. Los Angeles still ranks first (score 15,551, ahead of Matanuska-Susitna at 11,555), because its gap is so large. The weight was not tuned to move it. `make sanity` prints how the ranking moves with the weight:
 
@@ -22,6 +22,10 @@ v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits f
 
 **Weekend 4 (MCP server).** The model can now be asked questions in plain English through a read-only MCP server, and every answer comes from fixed queries over the same committed files the site uses. Testing it against real questions found a quiet failure that unit tests on clean inputs missed: six independent cities (Baltimore, Richmond, St. Louis, Fairfax, Franklin and Roanoke) share a name with a county, and asking for just "Baltimore, MD" returned the county without saying a city existed. The server now asks which one is meant. The lesson is to check the model's answers against questions a person would actually ask, which is why 17 of them now run in CI on every pull request. The explanations also read their tier cutoffs from the build, so the text can't drift from the data if a threshold changes.
 
+**Weekend 5 (competitor layer).** Competition is now a fourth fit input: fewer cable, fiber and fixed wireless 100/20 options per home scores higher. It moved about 300 counties (about 10%) between tiers, almost all to a neighbouring tier, and left 23 of the top 25 in place, with Los Angeles still first. Fixed wireless drives most of it. Counties that dropped a tier have fixed wireless 100/20 for a median of 67 to 82% of homes, and counties that rose a tier for 22 to 28%. Competition and need are related (correlation 0.65 between their percentiles) but not the same. Tiers now: Push 657, Grow 1,010, Low priority 1,553.
+
+A separate flag marks 165 counties as conversion targets: their satellite share in 2015-2019, before Starlink sold to consumers, was in the top quarter, and fewer than half of homes can get cable or fiber at 100/20. In 114 of them the satellite share has grown less than 30% since then, or fallen, so much of that satellite base may still be Viasat or HughesNet (the survey can't tell which satellite). Okanogan County, WA is the other kind: its satellite share went from 13.7% to 25.3%, which is likely Starlink already selling there, and that high share is what keeps it Low priority on headroom.
+
 ## Status
 
 | Milestone | State |
@@ -30,7 +34,7 @@ v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits f
 | 2. Speeds and v1 score | done |
 | 3. Ship v1 site | done |
 | 4. MCP server | done |
-| 5. Competitor layer | in progress |
+| 5. Competitor layer | done |
 | 6. Automation | not started |
 | 7. Capacity model | not started |
 | 8. Polish | not started |
@@ -107,7 +111,7 @@ If Claude Desktop can't find `uv`, put its full path (from `which uv`) in `comma
 
 **Claude Code.** From the repo folder: `claude mcp add starlink-market-model -- uv --directory "$PWD" run smm-mcp`
 
-**Eval.** `evals/mcp_eval.yaml` holds 17 plain-English questions, the tool call that should answer each and what the answer must contain. `make eval` starts the server over stdio, the way Claude Desktop does, and checks every answer. GitHub Actions runs it with the unit tests on every pull request (`.github/workflows/tests.yml`). The expected numbers are from the current build, so after a rebuild, rerun `make eval` and update any number that moved for a real reason.
+**Eval.** `evals/mcp_eval.yaml` holds 22 plain-English questions, the tool call that should answer each and what the answer must contain. `make eval` starts the server over stdio, the way Claude Desktop does, and checks every answer. GitHub Actions runs it with the unit tests on every pull request (`.github/workflows/tests.yml`). The expected numbers are from the current build, so after a rebuild, rerun `make eval` and update any number that moved for a real reason.
 
 ## Data sources
 
@@ -153,6 +157,7 @@ Ookla tiles (about 610 m square) go to the county that contains their centre poi
 
 - **Connecticut geography.** ACS 2020-2024 reports Connecticut as 9 planning regions, but the FCC still uses the 8 old counties. `make acs` pulls Connecticut at town level and rolls the towns up to the old counties with the Census crosswalk in `data/reference/`. Counts are summed and the ingest stops if households don't add up. Median income is the household-weighted average of town medians, so it is an approximation for those 8 counties.
 - **Three counties with ~1% Starlink coverage.** In the FCC provider summary, Starlink shows 0.97% in Beaver County, PA (42007), 1.28% in Westmoreland County, PA (42129) and 1.51% in Cecil County, MD (24015). These are not a scaling error: the file uses a 0-1 scale and the raw and scaled values match. They are outliers, since the next lowest county is Los Alamos, NM at 72.9%, and their neighbours (Allegheny, Washington, Harford) are at about 99.9%. Likely a reporting quirk in the FCC data, such as a partial filing, but unconfirmed. With 3 of 3,232 counties affected, the conclusion that Starlink coverage barely varies is unchanged. They are left as reported rather than corrected.
+- **Chugach and Copper River, Alaska.** These were split from Valdez-Cordova in 2019, so ACS 2015-2019 has no row for them and their conversion-target flag is unknown.
 - **Territories.** 11 FCC rows (American Samoa, Guam, Northern Mariana Islands, US Virgin Islands) have no ACS row because ACS county data covers only the states, DC and Puerto Rico. They are outside the model.
 
 ## Attribution
