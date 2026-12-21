@@ -33,10 +33,10 @@ def write_shapes(tmp_path, fips_list):
 
 
 def scored_parquet(tmp_path):
-    cb, oc = make_county_inputs(tmp_path)
+    cb, oc, cc = make_county_inputs(tmp_path)
     con = duckdb.connect()
     out = tmp_path / "score.parquet"
-    score(con, cb, oc, config()).write_parquet(str(out))
+    score(con, cb, oc, cc, config()).write_parquet(str(out))
     return out
 
 
@@ -94,3 +94,43 @@ def test_sample_matches_export_columns():
     assert site_sample.FIELDS[: len(COLUMNS)] == [out for out, _ in COLUMNS.values()]
     gj = site_sample.grid_geojson(rows)
     assert len(gj["features"]) == len(rows)
+
+
+def test_export_competitor_columns_and_providers(tmp_path):
+    sp = scored_parquet(tmp_path)
+    fips = [r[0] for r in duckdb.sql(f"SELECT county_fips FROM read_parquet('{sp}')").fetchall()]
+    con = duckdb.connect()
+    # 12 terrestrial providers and 2 satellite ones in 01001, one provider in a county the score doesn't have
+    rows = [("01001", f"Wired {i:02d}", "terrestrial", i == 3, 0.9 - i * 0.05) for i in range(12)]
+    rows += [("01001", "Starlink", "starlink", False, 0.99), ("01001", "HughesNet", "gso_satellite", False, 1.0),
+             ("66010", "Island Net", "terrestrial", False, 0.5)]
+    con.execute("CREATE TABLE p (county_fips VARCHAR, provider VARCHAR, kind VARCHAR, wireless_carrier BOOLEAN, "
+                "coverage DOUBLE, provider_ids BIGINT)")
+    con.executemany("INSERT INTO p VALUES (?, ?, ?, ?, ?, 1)", rows)
+    con.execute(f"COPY p TO '{tmp_path / 'prov.parquet'}' (FORMAT parquet)")
+    out = tmp_path / "site"
+    cfg = config()
+    s = export(sp, write_shapes(tmp_path, fips), cfg, dt.date(2026, 12, 20), county_csv=out / "c.csv",
+               meta_csv=out / "m.csv", geojson=out / "g.geojson", providers_path=tmp_path / "prov.parquet",
+               providers_csv=out / "p.csv")
+    prov = list(csv.DictReader(open(out / "p.csv")))
+    per = cfg["competition"]["providers_per_county"]
+    assert s["provider_rows"] == len(prov) == per + 2                    # largest terrestrial ones + satellite
+    assert prov[0]["provider"] == "Wired 00" and {p["county_fips"] for p in prov} == {"01001"}
+    assert {p["kind"] for p in prov[per:]} == {"starlink", "gso_satellite"}
+    assert "Wired 11" not in {p["provider"] for p in prov}
+
+    by = {r["county_fips"]: r for r in csv.DictReader(open(out / "c.csv"))}
+    assert by["01001"]["p_competition"] and by["01001"]["competitive_pressure"] == "0.8"
+    assert by["01017"]["p_competition"] == ""                             # not scored
+    targets = [f for f, r in by.items() if r["conversion_target"] == "True"]
+    assert targets and all(by[f]["reason"].endswith("few can get cable or fiber at 100/20.") for f in targets)
+    meta = list(csv.DictReader(open(out / "m.csv")))[0]
+    assert meta["w_competition"] == "0.15" and meta["pre_starlink_acs"] == "2015-2019 5-year"
+    assert meta["conversion_targets"] == str(len(targets))
+
+
+def test_reason_can_name_competition():
+    row = {"tier": "Grow", "p_need": 0.6, "p_ability": 0.5, "p_headroom": 0.7, "p_competition": 0.02,
+           "median_hh_income": 60000, "conversion_target": False}
+    assert reason(row, 40000).endswith("Weakest: competition (bottom 2%).")

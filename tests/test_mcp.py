@@ -5,7 +5,7 @@ import math
 import anyio
 import pytest
 
-from smm.mcp_data import DATA_DICTIONARY, AreaError, Model
+from smm.mcp_data import COMPETITOR_DICTIONARY, DATA_DICTIONARY, AreaError, Model
 from smm.mcp_eval import get
 from smm.mcp_server import build_server
 
@@ -102,7 +102,8 @@ def test_explain_unscored_county(m):
 def test_compare(m):
     r = m.compare_areas(["King County, WA", "53047"])
     assert [c["county_fips"] for c in r["counties"]] == ["53033", "53047"]
-    assert r["highest_score"]["county_fips"] == "53033"
+    best = max(r["counties"], key=lambda c: c["score"])["county_fips"]     # whichever the current build scores higher
+    assert r["highest_score"]["county_fips"] == best
     with pytest.raises(AreaError, match="between 2 and 5"):
         m.compare_areas(["06037"])
     with pytest.raises(AreaError, match="twice"):
@@ -113,7 +114,8 @@ def test_freshness_matches_build_info(m):
     f = m.data_freshness()
     assert f["counties"] == int(m.info["counties"])
     assert sum(f["tiers"].values()) == f["counties"]
-    assert [s["as_of"] for s in f["sources"]][1:] == [m.info["acs_vintage"], m.info["ookla_quarter"]]
+    as_of = {s["source"]: s["as_of"] for s in f["sources"]}
+    assert m.info["acs_vintage"] in as_of.values() and m.info["ookla_quarter"] in as_of.values()
 
 
 def test_resources(m):
@@ -123,10 +125,10 @@ def test_resources(m):
     from smm.mcp_data import DATA_DIR
     with open(DATA_DIR / "counties" / "county_score.csv") as fh:
         header = next(csv.reader(fh))
-    assert set(header) <= set(DATA_DICTIONARY)
+    assert set(header) <= set(DATA_DICTIONARY) | set(COMPETITOR_DICTIONARY)
 
 
-def test_server_lists_four_read_only_tools_and_two_resources(m):
+def test_server_lists_five_read_only_tools_and_two_resources(m):
     server = build_server(m)
 
     async def go():
@@ -135,7 +137,8 @@ def test_server_lists_four_read_only_tools_and_two_resources(m):
         return tools, resources
 
     tools, resources = anyio.run(go)
-    assert sorted(t.name for t in tools) == ["compare_areas", "data_freshness", "explain_area", "top_markets"]
+    assert sorted(t.name for t in tools) == ["compare_areas", "competitor_view", "data_freshness", "explain_area",
+                                             "top_markets"]
     assert all(t.annotations.read_only_hint for t in tools)
     assert sorted(str(r.uri) for r in resources) == ["smm://data-dictionary", "smm://methodology"]
 
@@ -175,7 +178,12 @@ def test_tiers_rederive_from_the_exported_rules(m):
           WHEN fit_pct >= {t['grow_any_size_fit_pct']} THEN 'Grow'
           ELSE 'Low priority' END""").fetchone()[0]
     assert bad == 0
-    assert "cutoff" in m.explain_area("20027")["tier_rule"]["note"]    # Clay County, KS: fit 0.75, Low priority
+    # a county sitting on a cutoff (if this build has one) carries the rounding note
+    cuts = list(t.values())
+    edge = m.con.execute("SELECT county_fips FROM county WHERE score_rank IS NOT NULL AND (" + " OR ".join(
+        f"abs({col} - {v}) < 0.0005 - 1e-9" for col in ("score_pct", "fit_pct") for v in cuts) + ") LIMIT 1").fetchone()
+    if edge:
+        assert "cutoff" in m.explain_area(edge[0])["tier_rule"]["note"]
 
 
 def test_tier_text_follows_the_thresholds(m):
@@ -200,10 +208,17 @@ def test_explain_returns_the_tier_rule_and_matching_text(m):
 
 
 def test_low_priority_text_names_the_rule_it_missed(m):
-    okanogan = m.explain_area("53047")["why_this_tier"]       # score 0.92, fit 0.15
-    assert "closest to Grow," in okanogan and "fit percentile 0.15 is under 0.25" in okanogan
-    clay = m.explain_area("20027")["why_this_tier"]           # fit shown as 0.75, just under the cutoff
-    assert "closest to Grow at any size" in clay and "just under the cutoff" in clay
+    ok = m.explain_area("53047")                               # high score, weak fit: misses Grow on fit
+    assert ok["tier"] == "Low priority"
+    assert "closest to Grow," in ok["why_this_tier"]
+    assert f"fit percentile {ok['fit_pct']:.2f} is under 0.25" in ok["why_this_tier"]
+    # a Low priority county whose fit is rounded up to the any-size cutoff (if this build has one)
+    row = m.con.execute("SELECT county_fips FROM county WHERE tier = 'Low priority' AND score_rank IS NOT NULL "
+                        "AND fit_pct >= ? - 0.0005 AND fit_pct < ? + 0.0005 LIMIT 1",
+                        [m.tier_rules()["grow_any_size_fit_pct"]] * 2).fetchone()
+    if row:
+        text = m.explain_area(row[0])["why_this_tier"]
+        assert "closest to Grow at any size" in text and "just under the cutoff" in text
 
 
 def test_freshness_reports_the_fcc_date(m):

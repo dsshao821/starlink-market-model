@@ -1,5 +1,5 @@
 -- v1 county score. The brace placeholders come from config/weights.yaml via smm.score_v1.
--- Needs views county_base (weekend 1) and ookla_county.
+-- Needs views county_base (weekend 1), ookla_county (weekend 2) and county_competitors (weekend 5).
 -- unserved_hh is the market size used in the score (urban weighted); unserved_hh_all is the plain count.
 WITH base AS (
     SELECT
@@ -25,12 +25,25 @@ WITH base AS (
         o.share_tests_below_100_20,
         coalesce(o.ookla_tests, 0)                               AS ookla_tests,
         coalesce(o.ookla_tests, 0) >= {min_tests}                AS has_ookla,
+        c.competitive_pressure,
+        c.share_cable_100_20,
+        c.share_fiber_100_20,
+        c.share_fixed_wireless_100_20,
+        c.share_cable_or_fiber_100_20,
+        c.terrestrial_providers,
+        c.wireless_carrier_providers,
+        c.satellite_share_pre_starlink,
+        c.satellite_hh_pre_starlink,
+        c.satellite_pre_starlink_pct,
+        c.conversion_target,
         b.households IS NOT NULL AND b.households > 0
           AND b.median_hh_income IS NOT NULL
           AND b.share_terrestrial_100_20 IS NOT NULL
-          AND b.satellite_share IS NOT NULL                      AS complete
+          AND b.satellite_share IS NOT NULL
+          AND c.competitive_pressure IS NOT NULL                 AS complete
     FROM county_base b
     LEFT JOIN ookla_county o USING (county_fips)
+    LEFT JOIN county_competitors c USING (county_fips)
 ),
 ranked AS (
     -- percent_rank: 0 for the lowest county, 1 for the highest; ties share a value
@@ -39,7 +52,9 @@ ranked AS (
         percent_rank() OVER (PARTITION BY has_ookla ORDER BY median_tile_down_mbps DESC) AS r_slow_raw,
         percent_rank() OVER (ORDER BY median_hh_income)          AS r_income,
         percent_rank() OVER (ORDER BY satellite_share DESC)      AS r_headroom,
-        percent_rank() OVER (ORDER BY unserved_hh)               AS r_market
+        percent_rank() OVER (ORDER BY unserved_hh)               AS r_market,
+        -- less competition ranks higher: the most contested county gets 0
+        percent_rank() OVER (ORDER BY competitive_pressure DESC) AS r_competition
     FROM base
     WHERE complete
 ),
@@ -50,13 +65,15 @@ inputs AS (
                  ELSE r_fcc_gap END)                             AS p_need,
         greatest({floor},
             r_income * CASE WHEN median_hh_income < {income_floor} THEN {income_factor} ELSE 1 END) AS p_ability,
-        greatest({floor}, r_headroom)                            AS p_headroom
+        greatest({floor}, r_headroom)                            AS p_headroom,
+        greatest({floor}, r_competition)                         AS p_competition
     FROM ranked
 ),
 fit AS (
     SELECT *,
-        exp(({w_need} * ln(p_need) + {w_ability} * ln(p_ability) + {w_headroom} * ln(p_headroom))
-            / ({w_need} + {w_ability} + {w_headroom}))           AS fit
+        exp(({w_need} * ln(p_need) + {w_ability} * ln(p_ability) + {w_headroom} * ln(p_headroom)
+             + {w_competition} * ln(p_competition))
+            / ({w_need} + {w_ability} + {w_headroom} + {w_competition})) AS fit
     FROM inputs
 ),
 scored AS (
@@ -80,9 +97,21 @@ SELECT
     b.share_tests_below_100_20,
     b.ookla_tests,
     b.has_ookla,
+    b.competitive_pressure,
+    b.share_cable_100_20,
+    b.share_fiber_100_20,
+    b.share_fixed_wireless_100_20,
+    b.share_cable_or_fiber_100_20,
+    b.terrestrial_providers,
+    b.wireless_carrier_providers,
+    b.satellite_share_pre_starlink,
+    b.satellite_hh_pre_starlink,
+    b.satellite_pre_starlink_pct,
+    b.conversion_target,
     s.p_need,
     s.p_ability,
     s.p_headroom,
+    s.p_competition,
     s.r_market                                                   AS p_market,
     s.fit,
     s.fit_pct,

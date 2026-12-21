@@ -39,7 +39,7 @@ score_v1:
     need: 0.45
     ability_to_pay: 0.30
     headroom: 0.25
-    # competition joins in weekend 5 (competitor layer)
+    competition: 0.15             # weekend 5. Weights are relative: fit divides by their sum (1.15)
   need_blend:                     # how the need input mixes its two sources
     fcc_gap: 0.7                  # share of locations without terrestrial 100/20 (FCC)
     ookla_slow: 0.3               # low median fixed download across the county's tiles (Ookla)
@@ -47,6 +47,37 @@ score_v1:
   rank_floor: 0.01                # lowest percentile allowed, so one zero can't erase a county
   income_floor_usd: 40000         # counties below this can't score high on need alone
   income_floor_factor: 0.5        # ability to pay is multiplied by this below the floor
+
+competition:
+  # Weekend 5: the competitor layer (smm.competitors, `make competitors`).
+  # Technology rows of the FCC geography summary to read. The names differ between FCC releases,
+  # so check them against `make fcc-profile`; `make competitors` stops and lists the real ones if any is wrong.
+  technology_labels:
+    cable: "Cable"
+    fiber: "Fiber"
+    fixed_wireless: "All Fixed Wireless"        # one row covering licensed, unlicensed and licensed-by-rule
+    cable_or_fiber: "Cable/Fiber"        # one row: locations with cable or fiber (no double count)
+  # competitive pressure = expected terrestrial 100/20 options per home:
+  #   cable share + fiber share + fixed_wireless_weight x fixed wireless share (each at 100/20)
+  fixed_wireless_weight: 1.5      # fixed wireless counts extra: it sells to the same exurban and rural homes
+  # Providers come from the FCC provider summary (any technology, any speed: the file has no speed split).
+  provider_min_coverage: 0.10     # a provider counts in a county when it covers at least this share of homes
+  providers_per_county: 10        # terrestrial providers kept per county for competitor_view (largest first)
+  # Matched against the provider name, lower case. Starlink is found as in weekend 1 (fcc.starlink_provider_id
+  # or the provider list). Anything else that isn't satellite counts as terrestrial.
+  satellite_names:
+    gso: ["viasat", "echostar", "hughesnet", "hughes network"]   # older high-orbit satellite (FCC code 60).
+                                                # Not bare "hughes": Hughes Computer Services is a local ISP
+    other_leo: ["kuiper", "amazon leo"]         # low-orbit rivals other than Starlink
+  # The three national wireless carriers that sell home fixed wireless (Verizon and AT&T also sell wired service,
+  # and the provider summary can't tell which a county gets)
+  wireless_carrier_names: ["t-mobile", "verizon", "at&t"]
+  # Conversion target (a flag, not part of the score): many households were on satellite before
+  # Starlink sold to consumers, and the county still lacks wired 100/20. ACS 2015-2019 ends before
+  # Starlink's public beta (October 2020), so its satellite share is high-orbit satellite (Viasat, HughesNet).
+  pre_starlink_acs_vintage: 2019  # `make acs-pre-starlink` pulls it
+  conversion_min_satellite_pct: 0.75   # pre-Starlink satellite share in the top quarter of counties ...
+  conversion_max_wired_share: 0.50     # ... and fewer than half of homes can get cable or fiber at 100/20
 
 tiers:
   # Tiers go by score (unserved households x fit), so market size counts.

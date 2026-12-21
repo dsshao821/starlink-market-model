@@ -2,9 +2,11 @@
 
 Read-only. Four tools over the county scores the site uses, plus two resources:
 
-- top_markets(state, tier, n)    ranked counties with score and a one-line reason
+- top_markets(state, tier, n, conversion_target)   ranked counties with score and a one-line reason
 - explain_area(area)             each input, its percentile and how it moved the score
 - compare_areas(areas)           2 to 5 counties side by side
+- competitor_view(area)          100/20 by technology, providers by name, competitive pressure and
+                                 the conversion-target flag (weekend 5)
 - data_freshness()               as-of dates and row counts per source
 - smm://methodology, smm://data-dictionary
 
@@ -27,14 +29,26 @@ An unofficial model of where Starlink should sell next, built only on public dat
 Broadband Map, Census ACS, Ookla open data). It is not affiliated with SpaceX or Starlink.
 
 It scores US counties (v1). Score = market size (households without terrestrial 100/20 Mbps, urban
-ones discounted) x fit (geometric mean of need, ability to pay and headroom percentiles).
+ones discounted) x fit (geometric mean of {inputs} percentiles).
 Tiers are Push, Grow and Low priority. There is no Hold tier yet: it needs the capacity model,
-which is a later milestone. Competition is not in the score yet either.
+which is a later milestone. {competition}
 
 Answer from the tools, and say the numbers come from this model, not from Starlink. Use
-explain_area for "why", compare_areas for "X vs Y", and data_freshness before saying how current
-the data is. Read smm://methodology to explain how a number is made.
+explain_area for "why", compare_areas for "X vs Y", {competitor_tool}and data_freshness before saying
+how current the data is. Read smm://methodology to explain how a number is made.
 """
+
+
+def instructions(m: Model) -> str:
+    if m.has_competition:
+        return INSTRUCTIONS.format(
+            inputs="need, ability to pay, headroom and competition",
+            competition=("Competition is low competitive pressure: few cable, fiber or fixed wireless 100/20 "
+                         "options per home. A separate conversion-target flag (not in the score) marks counties "
+                         "where many homes had high-orbit satellite before Starlink and few can get cable or fiber."),
+            competitor_tool="competitor_view for who else sells there and the conversion-target flag, ")
+    return INSTRUCTIONS.format(inputs="need, ability to pay and headroom",
+                               competition="Competition is not in this build's score.", competitor_tool="")
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
@@ -52,7 +66,7 @@ def friendly(fn):
 
 def build_server(model: Model | None = None) -> MCPServer:
     m = model or Model.load()
-    server = MCPServer("starlink-market-model", instructions=INSTRUCTIONS)
+    server = MCPServer("starlink-market-model", instructions=instructions(m))
 
     @server.tool(annotations=READ_ONLY)
     @friendly
@@ -62,11 +76,14 @@ def build_server(model: Model | None = None) -> MCPServer:
         # The 1 to 50 limit is in the schema for clients, but checked in mcp_data so the error is plain English.
         n: Annotated[int, Field(description="How many counties to return, 1 to 50.",
                                 json_schema_extra={"minimum": 1, "maximum": 50})] = 10,
+        conversion_target: Annotated[bool | None, Field(
+            description="true: only conversion targets (many homes on high-orbit satellite before Starlink, "
+                        "little cable or fiber). false: only counties that aren't. Omit for all.")] = None,
     ) -> dict[str, Any]:
         """Top-scoring counties, optionally in one state and one tier, with score and a one-line reason.
         Returns how many counties match in total, so "which Texas counties are Push?" can be answered
         exactly (ask for n up to 50)."""
-        return m.top_markets(state, tier, n)
+        return m.top_markets(state, tier, n, conversion_target)
 
     @server.tool(annotations=READ_ONLY)
     @friendly
@@ -85,6 +102,17 @@ def build_server(model: Model | None = None) -> MCPServer:
     ) -> dict[str, Any]:
         """Two to five counties side by side: tier, rank, score, fit, the input percentiles and raw values."""
         return m.compare_areas(areas)
+
+    @server.tool(annotations=READ_ONLY)
+    @friendly
+    def competitor_view(
+        area: Annotated[str, Field(description="County FIPS code (06037) or name (Kern County, CA).")],
+    ) -> dict[str, Any]:
+        """Competition in one county: the share of homes offered 100/20 by cable, fiber and fixed wireless,
+        the competitive pressure input and how it moved fit, providers by name (largest terrestrial ones,
+        the wireless carriers, satellite ones), and whether it is a conversion target (many homes on
+        high-orbit satellite before Starlink, little cable or fiber), with the reason."""
+        return m.competitor_view(area)
 
     @server.tool(annotations=READ_ONLY)
     @friendly

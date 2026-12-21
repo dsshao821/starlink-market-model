@@ -50,6 +50,14 @@ def profile(con: duckdb.DuckDBPyConnection) -> None:
         except duckdb.BinderException:
             print(f"geo_summary.{col}: (column not present)")
     print(f"Starlink provider_id candidates: {starlink_provider_ids(con)}")
+    # weekend 5: the technology rows the competitor layer reads
+    from smm.paths import config
+
+    have = {r[0] for r in con.execute("SELECT DISTINCT technology FROM fcc_geo_summary").fetchall()}
+    for key, label in config().get("competition", {}).get("technology_labels", {}).items():
+        print(f"competition.technology_labels.{key}: '{label}' {'found' if label in have else 'NOT FOUND, fix it'}")
+    lcols = sorted(columns(con, "fcc_provider_list"))
+    print(f"provider_list columns (names come from brand_name, holding_company or provider_name): {lcols}")
 
 
 if __name__ == "__main__":

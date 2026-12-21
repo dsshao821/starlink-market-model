@@ -11,7 +11,8 @@ import datetime as dt
 import json
 import random
 
-from .export_site import COLUMNS, COUNTY_CSV, GEOJSON, META_CSV, build_info, reason, write_csv
+from .export_site import (COLUMNS, COUNTY_CSV, GEOJSON, META_CSV, PROVIDER_FIELDS, PROVIDERS_CSV, build_info,
+                          reason, write_csv)
 
 FIELDS = [out for out, _ in COLUMNS.values()] + ["state", "reason"]
 from .paths import config
@@ -23,8 +24,12 @@ def sample_rows(n: int = N, seed: int = 7) -> list[dict]:
     rng = random.Random(seed)
     rows = []
     for i in range(1, n + 1):
-        p = {k: round(rng.random(), 3) for k in ("p_need", "p_ability", "p_headroom", "p_market")}
-        fit = round((p["p_need"] ** 0.45) * (p["p_ability"] ** 0.30) * (p["p_headroom"] ** 0.25), 3)
+        p = {k: round(max(rng.random(), 0.01), 3)
+             for k in ("p_need", "p_ability", "p_headroom", "p_market", "p_competition")}
+        fit = round(((p["p_need"] ** 0.45) * (p["p_ability"] ** 0.30) * (p["p_headroom"] ** 0.25)
+                     * (p["p_competition"] ** 0.15)) ** (1 / 1.15), 3)
+        cable, fiber, fw = (round(rng.uniform(0, 0.9), 4) for _ in range(3))
+        sat_pre = round(rng.uniform(0.01, 0.12), 4)
         market = rng.randint(2_000, 60_000)
         income = rng.randint(32_000, 120_000)
         rows.append({
@@ -39,9 +44,17 @@ def sample_rows(n: int = N, seed: int = 7) -> list[dict]:
             "rural_share_unserved": round(rng.random(), 3),
             "median_down_mbps": round(rng.uniform(40, 250), 1),
             "ookla_tests": rng.randint(200, 90_000), "has_ookla": True, "state": "WA",
+            "p_competition": p["p_competition"], "competitive_pressure": round(cable + fiber + 1.5 * fw, 3),
+            "share_cable_100_20": cable, "share_fiber_100_20": fiber, "share_fixed_wireless_100_20": fw,
+            "share_cable_or_fiber_100_20": max(cable, fiber), "terrestrial_providers": rng.randint(0, 9),
+            "wireless_carrier_providers": rng.randint(0, 3), "satellite_share_pre_starlink": sat_pre,
+            "satellite_hh_pre_starlink": round(sat_pre * 20_000),
+            "satellite_pre_starlink_pct": round(sat_pre / 0.12, 3),
+            "conversion_target": sat_pre >= 0.09 and max(cable, fiber) < 0.5,
         })
-    rows[-1].update(score=None, fit=None, p_headroom=None, has_ookla=False,
-                    ookla_tests=None, median_down_mbps=None)
+    rows[-1].update(score=None, fit=None, p_headroom=None, p_competition=None, has_ookla=False,
+                    ookla_tests=None, median_down_mbps=None, conversion_target=None)
+    rows[0].update(conversion_target=True, share_cable_or_fiber_100_20=0.1)   # at least one, for page checks
     scored = sorted((r for r in rows if r["score"] is not None), key=lambda r: -r["score"])
     fits = sorted(r["fit"] for r in scored)
     for rank, r in enumerate(scored, 1):
@@ -73,10 +86,30 @@ def grid_geojson(rows: list[dict]) -> dict:
     return {"type": "FeatureCollection", "features": feats}
 
 
+def sample_providers(rows: list[dict], seed: int = 7) -> list[dict]:
+    """Made-up providers: a few terrestrial ones per county, and the satellite ones everywhere."""
+    rng = random.Random(seed)
+    out = []
+    for r in rows:
+        f = r["county_fips"]
+        for i in range(rng.randint(1, 4)):
+            out.append({"county_fips": f, "provider": f"Sample Cable {i + 1}", "kind": "terrestrial",
+                        "wireless_carrier": False, "coverage": round(rng.uniform(0.05, 0.95), 3)})
+        if rng.random() < 0.6:
+            out.append({"county_fips": f, "provider": "Sample Wireless Carrier", "kind": "terrestrial",
+                        "wireless_carrier": True, "coverage": round(rng.uniform(0.2, 0.9), 3)})
+        out.append({"county_fips": f, "provider": "Starlink", "kind": "starlink", "wireless_carrier": False,
+                    "coverage": 0.999})
+        out.append({"county_fips": f, "provider": "Sample GSO Satellite", "kind": "gso_satellite",
+                    "wireless_carrier": False, "coverage": 1.0})
+    return out
+
+
 def main() -> None:
     cfg = config()
     rows = sample_rows()
     write_csv(COUNTY_CSV, [{k: r.get(k) for k in FIELDS} for r in rows])
+    write_csv(PROVIDERS_CSV, sample_providers(rows), PROVIDER_FIELDS)
     write_csv(META_CSV, build_info(rows, cfg, dt.date.today()))
     GEOJSON.parent.mkdir(parents=True, exist_ok=True)
     GEOJSON.write_text(json.dumps(grid_geojson(rows), separators=(",", ":")))

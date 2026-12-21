@@ -1,7 +1,11 @@
-.PHONY: acs fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
+.PHONY: acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
 
 acs:
 	uv run --env-file .env python -m smm.ingest_acs
+
+# ACS 2015-2019, before Starlink sold to consumers (weekend 5, conversion-target flag)
+acs-pre-starlink:
+	uv run --env-file .env python -m smm.ingest_acs --pre-starlink
 
 fcc-profile:
 	uv run python -m smm.load_fcc --profile
@@ -21,6 +25,10 @@ ookla:
 ookla-county:
 	uv run python -m smm.ookla_county
 
+# Weekend 5: 100/20 by technology, providers by name, conversion-target flag
+competitors:
+	uv run python -m smm.competitors
+
 score:
 	uv run python -m smm.score_v1
 
@@ -28,6 +36,8 @@ sanity:
 	uv run python -m smm.sanity_v1
 
 weekend2: ookla ookla-county score sanity
+
+weekend5: acs-pre-starlink competitors score sanity
 
 # Site (needs Node 18 or newer). site-data writes the files the site reads;
 # commit them so GitHub can build the site without the pipeline.
