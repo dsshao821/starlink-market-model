@@ -7,8 +7,8 @@
       "source": "fcc",
       "name": "FCC National Broadband Map",
       "in_build": "2026-06-30",
-      "state": "not_checked",
-      "note": "Not checked: set FCC_USERNAME and FCC_API_TOKEN to check. The next release will be as of 2026-12-31."
+      "latest": "2026-06-30",
+      "state": "current"
     },
     {
       "source": "acs",
