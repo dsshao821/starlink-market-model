@@ -5,9 +5,12 @@ The server answers from the same files the site is built from, which are committ
 - site/sources/counties/county_score.csv      one row per county (score, inputs, percentiles, tier, reason)
 - site/sources/counties/county_providers.csv  providers by name per county (weekend 5)
 - site/sources/meta/build_info.csv            as-of dates, weights and counts for the build
+- site/sources/counties/hex_capacity.csv      weekend 7: hexes in the capacity states, for Hold and what_if
 
 A build made before the competitor layer (weekend 5) has no competition columns and no providers file.
 The tools then answer with the three original inputs, and competitor_view says the layer isn't built.
+A build made before the capacity model (weekend 7) has no Hold tier and no hexes: what_if then varies the
+weights only, and asking for Hold says why there is none.
 
 So anyone who clones the repo can run the server without the raw FCC, ACS or Ookla files, and CI
 checks it against the real build. The CSVs are loaded into an in-memory DuckDB database once, and
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import io
 import json
 import math
 import os
@@ -29,6 +33,7 @@ from pathlib import Path
 
 import duckdb
 
+from smm import hold
 from smm.paths import ROOT, config
 
 DATA_DIR = ROOT / "site" / "sources"
@@ -36,6 +41,7 @@ METHODOLOGY_MD = ROOT / "site" / "pages" / "methodology.md"
 RELEASE_CHECK = ROOT / "docs" / "freshness.json"   # written by the monthly data-check workflow
 
 TIERS = ("Push", "Grow", "Low priority")
+TIER_ORDER = ("Push", "Grow", "Hold", "Low priority", "Insufficient data")
 TIER_ALIASES = {"push": "Push", "grow": "Grow", "low": "Low priority", "low priority": "Low priority",
                 "low-priority": "Low priority", "lowpriority": "Low priority"}
 HOLD_NOTE = ("No county is Hold yet. Hold means strong demand in an area that is likely congested, and it "
@@ -64,6 +70,38 @@ INPUTS = (
     ("headroom", "p_headroom", "w_headroom", "Headroom"),
 )
 COMPETITION_INPUT = ("competition", "p_competition", "w_competition", "Competition")
+# Weekend 7 columns, returned only when the build has the capacity model.
+CAPACITY_COLUMNS = (
+    "capacity_modelled", "tier_v1", "hold_share", "hexes", "hold_hexes", "unserved_locations",
+    "bead_terrestrial", "bead_fiber", "bead_spacex", "bead_amazon_leo", "bead_terrestrial_share", "window_closing",
+)
+CAPACITY_PARAMS = ("ceiling_subscribers_per_cell", "take_rate_unserved", "take_rate_served", "hold_min_share")
+NO_CAPACITY_MODEL = ("This build has no capacity model yet, so there is no Hold tier and no cell ceiling or take "
+                     "rate to change. Rebuild with `make capacity site-data` (weekend 7) to add it.")
+H3_PATTERN = re.compile(r"^[0-9a-f]{15}$")
+
+# Census regions and divisions, for export_territory_list (Puerto Rico is in none).
+DIVISIONS = {
+    "New England": ("CT", "ME", "MA", "NH", "RI", "VT"),
+    "Middle Atlantic": ("NJ", "NY", "PA"),
+    "East North Central": ("IL", "IN", "MI", "OH", "WI"),
+    "West North Central": ("IA", "KS", "MN", "MO", "NE", "ND", "SD"),
+    "South Atlantic": ("DE", "DC", "FL", "GA", "MD", "NC", "SC", "VA", "WV"),
+    "East South Central": ("AL", "KY", "MS", "TN"),
+    "West South Central": ("AR", "LA", "OK", "TX"),
+    "Mountain": ("AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY"),
+    "Pacific": ("AK", "CA", "HI", "OR", "WA"),
+}
+REGIONS = {
+    "Northeast": DIVISIONS["New England"] + DIVISIONS["Middle Atlantic"],
+    "Midwest": DIVISIONS["East North Central"] + DIVISIONS["West North Central"],
+    "South": DIVISIONS["South Atlantic"] + DIVISIONS["East South Central"] + DIVISIONS["West South Central"],
+    "West": DIVISIONS["Mountain"] + DIVISIONS["Pacific"],
+} | DIVISIONS
+TERRITORY_MAX_ROWS = 500
+TERRITORY_COLUMNS = ("territory_id", "territory_name", "territory_type", "state", "priority", "national_rank",
+                     "score", "addressable_households", "flags", "rationale")
+
 NO_COMPETITOR_LAYER = ("This build has no competitor layer yet. Rebuild with `make competitors score site-data` "
                        "(weekend 5) to add it.")
 
@@ -115,6 +153,33 @@ COMPETITOR_DICTIONARY = {
                          "100/20. A flag only; it is not in the score. Empty when ACS 2015-2019 has no row.",
 }
 
+CAPACITY_DICTIONARY = {
+    "tier": "With the capacity model, Hold is a fourth tier, only in the capacity states (see build_info "
+            "capacity_states).",
+    "capacity_modelled": "True for counties in the capacity states, which have hexes and can be Hold.",
+    "tier_v1": "The tier before the capacity check (Push, Grow or Low priority). Hold replaces Push or Grow.",
+    "hold_share": "Share of the county's homes without terrestrial 100/20 (FCC locations) that are in hexes where "
+                  "assumed Starlink demand is over the assumed cell ceiling.",
+    "hexes": "H3 hexes (resolution in build_info) with homes in the county.",
+    "hold_hexes": "Of those, hexes over the ceiling.",
+    "unserved_locations": "Residential locations without terrestrial 100/20 Mbps in the FCC location files.",
+    "bead_terrestrial": "Unserved homes with a BEAD award for fiber, cable, fixed wireless or copper.",
+    "bead_fiber": "Of those, fiber awards.",
+    "bead_spacex": "Homes with a BEAD award to Starlink (low-orbit satellite).",
+    "bead_amazon_leo": "Homes with a BEAD award to Amazon Leo (formerly Kuiper).",
+    "bead_terrestrial_share": "bead_terrestrial / unserved_locations.",
+    "window_closing": "True when terrestrial BEAD awards cover at least window_closing_min_share of the county's "
+                      "unserved homes: sell now, expect churn when the new service arrives.",
+}
+HEX_DICTIONARY = {
+    "h3": "H3 cell id (15 hex characters).",
+    "residential / unserved / served": "Residential FCC locations in the hex (and county), split by terrestrial 100/20.",
+    "lat_factor": "Starlink satellites overhead at the hex's latitude relative to the ceiling's reference latitude "
+                  "(CelesTrak shell counts).",
+    "demand": "unserved x take_rate_unserved + served x take_rate_served (assumed subscribers).",
+    "ceiling": "ceiling_subscribers_per_cell x lat_factor x area_scale (assumed capacity).",
+}
+
 PROVIDER_KINDS = {"starlink": "Starlink", "gso_satellite": "high-orbit satellite", "other_leo": "other low-orbit satellite",
                   "terrestrial": "terrestrial"}
 
@@ -140,6 +205,7 @@ class Model:
     state_names: dict  # "TX" -> "Texas"
     has_competition: bool = False   # the build has the weekend 5 columns
     has_providers: bool = False     # and the providers file
+    has_capacity: bool = False      # the build has the weekend 7 capacity model (Hold tier and hexes)
 
     # ---------- loading ----------
 
@@ -170,7 +236,14 @@ class Model:
                 "CREATE TABLE providers AS SELECT * FROM read_csv(?, header = true, "
                 "types = {'county_fips': 'VARCHAR', 'provider': 'VARCHAR', 'kind': 'VARCHAR', "
                 "'wireless_carrier': 'BOOLEAN', 'coverage': 'DOUBLE'})", [str(prov_csv)])
-        return cls(con, info, config(), names, has_comp, has_prov)
+        hex_csv = data_dir / "counties" / "hex_capacity.csv"
+        has_cap = (set(CAPACITY_COLUMNS) <= cols and hex_csv.exists()
+                   and all(k in info for k in CAPACITY_PARAMS))
+        if has_cap:
+            con.execute(
+                "CREATE TABLE hex_parts AS SELECT * FROM read_csv(?, header = true, "
+                "types = {'h3': 'VARCHAR', 'county_fips': 'VARCHAR', 'state': 'VARCHAR'})", [str(hex_csv)])
+        return cls(con, info, config(), names, has_comp, has_prov, has_cap)
 
     # ---------- helpers ----------
 
@@ -185,7 +258,16 @@ class Model:
 
     @property
     def county_columns(self) -> tuple:
-        return COUNTY_COLUMNS + (COMPETITOR_COLUMNS if self.has_competition else ())
+        return (COUNTY_COLUMNS + (COMPETITOR_COLUMNS if self.has_competition else ())
+                + (CAPACITY_COLUMNS if self.has_capacity else ()))
+
+    def build_params(self) -> hold.Params:
+        """The capacity assumptions this build was made with (from build_info)."""
+        return hold.Params(*(float(self.info[k]) for k in CAPACITY_PARAMS))
+
+    @property
+    def capacity_states(self) -> list[str]:
+        return self.info.get("capacity_states", "").split() if self.has_capacity else []
 
     def weights(self) -> dict:
         w = {k: float(self.info[wcol]) for k, _, wcol, _ in self.inputs}
@@ -217,7 +299,8 @@ class Model:
             return "Hold"
         if key in TIER_ALIASES:
             return TIER_ALIASES[key]
-        raise AreaError(f"Unknown tier {_echo(tier)}. Use Push, Grow or Low priority.")
+        raise AreaError(f"Unknown tier {_echo(tier)}. Use Push, Grow, {'Hold, ' if self.has_capacity else ''}"
+                        f"or Low priority.")
 
     def resolve(self, area: str) -> str:
         """FIPS code or a county name ('Kern County, CA', 'Kern, California', 'Kern') -> FIPS."""
@@ -285,7 +368,7 @@ class Model:
             if not self.has_competition:
                 raise AreaError(NO_COMPETITOR_LAYER)
             filters["conversion_target"] = bool(conversion_target)
-        if t == "Hold":
+        if t == "Hold" and not self.has_capacity:
             return {"filters": filters, "total_matching": 0, "counties": [], "note": HOLD_NOTE}
         where, params = ["score_rank IS NOT NULL"], []
         if conversion_target is not None:
@@ -309,11 +392,19 @@ class Model:
         out = {"filters": filters, "total_matching": int(total), "counties": rows}
         if total == 0:
             out["note"] = "No scored county matches these filters."
+            if t == "Hold":
+                out["note"] += (f" Hold is only modelled in {', '.join(self.capacity_states)}: the capacity check "
+                                f"needs location-level FCC files, so it runs for a few states.")
         elif total > n:
             out["note"] = f"Showing the top {n} of {total} by score."
         return out
 
     def explain_area(self, area: str) -> dict:
+        h = str(area).strip().lower()
+        if H3_PATTERN.match(h):
+            if not self.has_capacity:
+                raise AreaError(f"{_echo(area)} looks like an H3 hex id. " + NO_CAPACITY_MODEL)
+            return self.explain_hex(h)
         fips = self.resolve(area)
         c = self.county(fips)
         out = {"county_fips": fips, "county_name": c["county_name"], "state": c["state"], "tier": c["tier"],
@@ -356,6 +447,312 @@ class Model:
         })
         if self.has_competition:
             out["conversion_target"] = c["conversion_target"]
+        if self.has_capacity:
+            if c["tier"] == "Hold":
+                v1 = dict(c, tier=c["tier_v1"])
+                p = self.build_params()
+                out["why_this_tier"] = (
+                    f"Hold: on the v1 rules it is {c['tier_v1']} ({_tier_why(v1, floor, self.tier_rules())}), but "
+                    f"{c['hold_share']:.0%} of its homes without terrestrial 100/20 are in hexes over the assumed cell "
+                    f"ceiling, and a Push or Grow county with at least {p.hold_min_share:.0%} there is Hold.")
+                out["tier_rule"] = {"tier": "Hold", "rule": "hold",
+                                    "needs": {"tier_v1_in": list(hold.HOLD_FROM), "hold_share_min": p.hold_min_share},
+                                    "county": {"tier_v1": c["tier_v1"], "hold_share": c["hold_share"]},
+                                    "v1_rule": _tier_rule(v1, floor, self.tier_rules())}
+            out["capacity"] = self._capacity(c)
+        return out
+
+    # ---------- weekend 7: capacity ----------
+
+    def _assumptions(self, p: hold.Params | None = None) -> dict:
+        p = p or self.build_params()
+        i = self.info
+        return p.as_dict() | {
+            "ceiling_reference_latitude": float(i["ceiling_reference_latitude"]),
+            "h3_resolution": int(i["h3_resolution"]),
+            "note": ("Assumptions, not facts: Starlink's cell capacity isn't public. The ceiling is a fiber industry "
+                     "group's 2024 estimate, scaled by satellites overhead (CelesTrak) and hex area. Try others with "
+                     "what_if."),
+        }
+
+    def _capacity(self, c: dict) -> dict:
+        if not c["capacity_modelled"]:
+            return {"modelled": False,
+                    "note": (f"The capacity check runs only in {', '.join(self.capacity_states)}: it needs the FCC's "
+                             f"location-level files. This county can't be Hold in this build.")}
+        p = self.build_params()
+        hexes = hold.hexes(self.con, f"(SELECT * FROM hex_parts WHERE h3 IN (SELECT h3 FROM hex_parts "
+                                     f"WHERE county_fips = '{c['county_fips']}'))", p)
+        over = sorted((h for h in hexes if h["over_ceiling"]), key=lambda h: h["demand"] / h["ceiling"], reverse=True)
+        return {
+            "modelled": True, "tier_v1": c["tier_v1"], "hold_share": c["hold_share"],
+            "hexes": c["hexes"], "hold_hexes": c["hold_hexes"], "unserved_locations": c["unserved_locations"],
+            "hexes_over_ceiling": [{"h3": h["h3"], "demand": _r(h["demand"], 1), "ceiling": _r(h["ceiling"], 1),
+                                    "unserved_homes": int(h["unserved"]), "served_homes": int(h["served"])}
+                                   for h in over[:5]],
+            "bead": {"terrestrial_awards": c["bead_terrestrial"], "fiber_awards": c["bead_fiber"],
+                     "starlink_awards": c["bead_spacex"], "amazon_leo_awards": c["bead_amazon_leo"],
+                     "terrestrial_share_of_unserved": c["bead_terrestrial_share"]},
+            "window_closing": {
+                "flag": c["window_closing"],
+                "rule": (f"terrestrial BEAD awards (fiber, cable, fixed wireless) for at least "
+                         f"{float(self.info['window_closing_min_share']):.0%} of the county's unserved homes"),
+                "meaning": "Sell now, but expect churn when the BEAD-funded service is built in the next few years."},
+            "assumptions": self._assumptions(p),
+            "how": ("Each hex: demand = unserved homes x take rate + served homes x served take rate; ceiling = "
+                    "subscribers per cell x latitude factor x area scale. hold_share = unserved homes in hexes over "
+                    "the ceiling / all the county's unserved homes."),
+        }
+
+    def explain_hex(self, h: str) -> dict:
+        parts = self._rows("SELECT p.*, c.county_name, c.tier_v1, c.tier FROM hex_parts p JOIN county c USING "
+                           "(county_fips) WHERE h3 = ? ORDER BY residential DESC", [h])
+        if not parts:
+            raise AreaError(f"No hex {h} in the capacity model. It covers {', '.join(self.capacity_states)} at H3 "
+                            f"resolution {self.info['h3_resolution']}.")
+        p = self.build_params()
+        hx = hold.hexes(self.con, f"(SELECT * FROM hex_parts WHERE h3 = '{h}')", p)[0]
+        main = parts[0]
+        priority = hex_priority(hx["over_ceiling"], main["tier_v1"])
+        return {
+            "h3": h, "state": hx["state"], "lat": hx["lat"], "lon": hx["lon"],
+            "priority": priority,
+            "why": (f"Assumed demand {hx['demand']:.0f} subscribers vs a ceiling of {hx['ceiling']:.0f}: "
+                    + ("over the ceiling" if hx["over_ceiling"] else "under the ceiling")
+                    + f". Its main county, {main['county_name']}, is {main['tier_v1']} on the v1 rules"
+                    + (", so this hex is Hold." if priority == "Hold" else
+                       "; only a Push or Grow area becomes Hold." if hx["over_ceiling"] else ".")),
+            "homes": {"residential": int(hx["residential"]), "unserved": int(hx["unserved"]),
+                      "served": int(hx["served"])},
+            "demand": _r(hx["demand"], 1), "ceiling": _r(hx["ceiling"], 1), "over_ceiling": bool(hx["over_ceiling"]),
+            "latitude_factor": hx["lat_factor"],
+            "counties": [{"county_fips": r["county_fips"], "county_name": r["county_name"], "tier": r["tier"],
+                          "residential": r["residential"], "unserved": r["unserved"],
+                          "bead_terrestrial": r["bead_terrestrial"], "bead_starlink": r["bead_spacex"]}
+                         for r in parts],
+            "assumptions": self._assumptions(p),
+        }
+
+    def _scope(self, state: str | None, region: str | None) -> tuple[str, list[str] | None]:
+        if state and region:
+            raise AreaError("Give a state or a region, not both.")
+        if state:
+            code = self.state_code(state)
+            return code, [code]
+        if region:
+            key = " ".join(str(region).split()).lower()
+            for name, states in REGIONS.items():
+                if name.lower() == key:
+                    return name, list(states)
+            raise AreaError(f"Unknown region {_echo(region)}. Use a Census region ({', '.join(list(REGIONS)[:4])}) "
+                            f"or division ({', '.join(DIVISIONS)}).")
+        return "US", None
+
+    def _recompute(self, weights: dict, p: hold.Params | None) -> dict[str, dict]:
+        """Every scored county's score, rank and tier under these weights (and capacity assumptions),
+        from the published percentiles: the same formulas as sql/score_v1.sql and smm.hold."""
+        floor, t = float(self.info["rank_floor"]), self.tier_rules()
+        total = sum(weights.values())
+        terms = " + ".join(f"{float(weights[k])!r} * ln(greatest({pcol}, {floor!r}))"
+                           for k, pcol, _, _ in self.inputs)
+        rows = self._rows(f"""
+            WITH f AS (SELECT county_fips, county_name, state, market_hh, median_hh_income,
+                              exp(({terms}) / {float(total)!r}) AS fit
+                       FROM county WHERE score_rank IS NOT NULL),
+            s AS (SELECT *, market_hh * fit AS score, percent_rank() OVER (ORDER BY fit) AS fit_pct,
+                         percent_rank() OVER (ORDER BY market_hh * fit) AS score_pct FROM f)
+            SELECT county_fips, county_name, state, round(score) AS score, fit, rank() OVER (ORDER BY score DESC) AS rank,
+                   CASE WHEN median_hh_income < ? THEN 'Low priority'
+                        WHEN score_pct >= ? AND fit_pct >= ? THEN 'Push'
+                        WHEN score_pct >= ? AND fit_pct >= ? THEN 'Grow'
+                        WHEN fit_pct >= ? THEN 'Grow'
+                        ELSE 'Low priority' END AS tier
+            FROM s""", [float(self.info["income_floor"]), t["push_min_score_pct"], t["push_min_fit_pct"],
+                        t["grow_min_score_pct"], t["grow_min_fit_pct"], t["grow_any_size_fit_pct"]])
+        out = {r["county_fips"]: r for r in rows}
+        if p is not None:
+            for fips, c in hold.counties(self.con, "hex_parts", p).items():
+                if fips in out:
+                    out[fips]["hold_share"] = c["hold_share"]
+                    out[fips]["tier"] = hold.tier(out[fips]["tier"], c["hold_share"], p)
+        return out
+
+    def what_if(self, weights: dict | None = None, ceiling_subscribers_per_cell: float | None = None,
+                take_rate_unserved: float | None = None, take_rate_served: float | None = None,
+                hold_min_share: float | None = None, state: str | None = None, n: int = 10) -> dict:
+        n = int(n)
+        if not 1 <= n <= 50:
+            raise AreaError("n must be between 1 and 50.")
+        scope, states = self._scope(state, None)
+        build_w = {k: float(self.info[wcol]) for k, _, wcol, _ in self.inputs}
+        new_w = dict(build_w)
+        for k, v in (weights or {}).items():
+            key = str(k).strip().lower().replace(" ", "_")
+            key = {"ability": "ability_to_pay", "pay": "ability_to_pay"}.get(key, key)
+            if key not in build_w:
+                raise AreaError(f"Unknown weight {_echo(k)}. This build's weights are {', '.join(build_w)}.")
+            try:
+                val = float(v)
+            except (TypeError, ValueError):
+                raise AreaError(f"The {key} weight must be a number, not {_echo(v)}.") from None
+            if not math.isfinite(val) or val < 0:
+                raise AreaError(f"The {key} weight must be zero or more.")
+            new_w[key] = val
+        if sum(new_w.values()) <= 0:
+            raise AreaError("At least one weight must be more than zero.")
+        cap_changes = {k: v for k, v in (("ceiling_subscribers_per_cell", ceiling_subscribers_per_cell),
+                                        ("take_rate_unserved", take_rate_unserved),
+                                        ("take_rate_served", take_rate_served),
+                                        ("hold_min_share", hold_min_share)) if v is not None}
+        if cap_changes and not self.has_capacity:
+            raise AreaError(NO_CAPACITY_MODEL)
+        base_p = self.build_params() if self.has_capacity else None
+        new_p = None
+        if base_p is not None:
+            try:
+                new_p = base_p.with_(**cap_changes).check()
+            except (TypeError, ValueError) as e:
+                raise AreaError(str(e)) from None
+        base, new = self._recompute(build_w, base_p), self._recompute(new_w, new_p)
+        published = dict(self.con.execute("SELECT county_fips, tier FROM county WHERE score_rank IS NOT NULL").fetchall())
+        in_scope = [f for f in base if states is None or base[f]["state"] in states]
+
+        def counts(table: dict) -> dict:
+            out = {t: 0 for t in TIER_ORDER if t != "Insufficient data" and (t != "Hold" or self.has_capacity)}
+            for f in in_scope:
+                out[table[f]["tier"]] = out.get(table[f]["tier"], 0) + 1
+            return out
+
+        changed = sorted((f for f in in_scope if base[f]["tier"] != new[f]["tier"]),
+                         key=lambda f: (-new[f]["score"], f))
+        top = sorted(in_scope, key=lambda f: (new[f]["rank"], f))[:n]
+        w_changes = {k: {"build": build_w[k], "scenario": new_w[k]} for k in build_w if new_w[k] != build_w[k]}
+        out = {
+            "scope": scope,
+            "changes": {"weights": w_changes,
+                        "capacity": {k: {"build": getattr(base_p, k), "scenario": getattr(new_p, k)}
+                                     for k in cap_changes}},
+            "scenario": {"weights": new_w,
+                         "weights_as_shares": {k: round(v / sum(new_w.values()), 3) for k, v in new_w.items()},
+                         "capacity": new_p.as_dict() if new_p else None},
+            "tier_counts": {"build": counts(base), "scenario": counts(new)},
+            "changed_tier": {
+                "count": len(changed),
+                "counties": [{"county_fips": f, "county_name": new[f]["county_name"], "state": new[f]["state"],
+                              "from": base[f]["tier"], "to": new[f]["tier"], "rank_build": base[f]["rank"],
+                              "rank_scenario": new[f]["rank"]} for f in changed[:n]]},
+            "top_counties": [{"county_fips": f, "county_name": new[f]["county_name"], "state": new[f]["state"],
+                              "rank_scenario": new[f]["rank"], "rank_build": base[f]["rank"],
+                              "score_scenario": new[f]["score"], "tier_scenario": new[f]["tier"],
+                              "tier_build": base[f]["tier"]} for f in top],
+            "notes": ["Ranks are national. Weights are relative: what counts is each one's share of the total."],
+        }
+        if len(changed) > n:
+            out["notes"].append(f"Showing {n} of the {len(changed)} counties that change tier, highest score first.")
+        if not w_changes and not cap_changes:
+            out["notes"].append("Nothing was changed, so the scenario is the build.")
+        if self.has_capacity:
+            out["notes"].append(f"Hold is modelled only in {', '.join(self.capacity_states)}. The cell ceiling and "
+                                "take rates are assumptions; Starlink's real cell capacity isn't public.")
+        drift = sum(1 for f in base if base[f]["tier"] != published.get(f))
+        if drift:
+            out["notes"].append(f"The build column is recomputed from the published, rounded percentiles; "
+                                f"{drift} {'county sits' if drift == 1 else 'counties sit'} so close to a cutoff that "
+                                f"its recomputed tier differs from the published one.")
+        return out
+
+    def territory_rows(self, state: str | None = None, region: str | None = None, tier: str | None = None,
+                       level: str = "county", max_rows: int | None = TERRITORY_MAX_ROWS) -> tuple[dict, list[dict]]:
+        scope, states = self._scope(state, region)
+        if states is None:
+            raise AreaError("Give a state (WA) or a Census region or division (West, Pacific) to export. "
+                            "The whole US is too long for one answer; `make territory-list` writes any scope to a file.")
+        t = self.tier_name(tier)
+        if t == "Hold" and not self.has_capacity:
+            raise AreaError(HOLD_NOTE)
+        level = str(level or "county").strip().lower()
+        if level not in ("county", "hex"):
+            raise AreaError("level must be county or hex.")
+        filters = {"scope": scope, "tier": t, "level": level}
+        if level == "county":
+            where, params = [f"state IN ({', '.join('?' for _ in states)})", "score_rank IS NOT NULL"], list(states)
+            if t:
+                where.append("tier = ?")
+                params.append(t)
+            extra = (", conversion_target" if self.has_competition else "") + (", window_closing" if self.has_capacity else "")
+            rows = self._rows(f"SELECT county_fips, county_name, state, tier, score_rank, score, unserved_hh, reason"
+                              f"{extra} FROM county WHERE {' AND '.join(where)} ORDER BY score DESC, county_fips", params)
+            out = [{"territory_id": r["county_fips"], "territory_name": r["county_name"], "territory_type": "county",
+                    "state": r["state"], "priority": r["tier"], "national_rank": r["score_rank"], "score": r["score"],
+                    "addressable_households": r["unserved_hh"],
+                    "flags": "; ".join(f for f, on in (("conversion target", r.get("conversion_target") is True),
+                                                       ("window closing", r.get("window_closing") is True)) if on),
+                    "rationale": r["reason"]} for r in rows]
+        else:
+            if not self.has_capacity:
+                raise AreaError(NO_CAPACITY_MODEL)
+            outside = [s for s in states if s not in self.capacity_states]
+            if outside:
+                raise AreaError(f"Hex territories exist only in {', '.join(self.capacity_states)}; "
+                                f"{', '.join(outside[:8])} {'has' if len(outside) == 1 else 'have'} none. "
+                                f"Use level county there.")
+            out = self._hex_territories(states, t)
+        filters["rows"] = len(out)
+        if max_rows is not None and len(out) > max_rows:
+            raise AreaError(f"That is {len(out)} territories, more than {max_rows} in one answer. Narrow it with a "
+                            f"tier or a state, or run `make territory-list` to write it to a file.")
+        return filters, out
+
+    def _hex_territories(self, states: list[str], tier: str | None) -> list[dict]:
+        p = self.build_params()
+        marks = ", ".join(f"'{s}'" for s in states)          # codes come from _scope, so they are known states
+        hexes = {h["h3"]: h for h in hold.hexes(self.con, f"(SELECT * FROM hex_parts WHERE state IN ({marks}))", p)}
+        main = self._rows(f"""SELECT h3, arg_max(county_fips, residential) AS county_fips,
+                                     sum(bead_terrestrial) AS bead_terrestrial
+                              FROM hex_parts WHERE state IN ({marks}) GROUP BY h3""", [])
+        counties = {r["county_fips"]: r for r in self._rows(
+            "SELECT county_fips, county_name, tier_v1, score_rank FROM county WHERE capacity_modelled", [])}
+        min_window = float(self.info["window_closing_min_share"])
+        out = []
+        for m in main:
+            h, c = hexes[m["h3"]], counties.get(m["county_fips"])
+            if c is None or c["tier_v1"] in (None, "Insufficient data"):
+                continue
+            pr = hex_priority(h["over_ceiling"], c["tier_v1"])
+            if tier and pr != tier:
+                continue
+            closing = h["unserved"] > 0 and m["bead_terrestrial"] / h["unserved"] >= min_window
+            out.append({
+                "territory_id": m["h3"], "territory_name": f"{c['county_name']} hex {m['h3']}",
+                "territory_type": f"h3_res{self.info['h3_resolution']}", "state": h["state"], "priority": pr,
+                "national_rank": c["score_rank"], "score": None, "addressable_households": int(h["unserved"]),
+                "flags": "window closing" if closing else "",
+                "rationale": (f"{int(h['unserved']):,} homes without terrestrial 100/20. Assumed demand "
+                              f"{h['demand']:.0f} vs ceiling {h['ceiling']:.0f} subscribers ("
+                              f"{'over' if h['over_ceiling'] else 'under'}). {c['county_name']} is {c['tier_v1']} on "
+                              f"the v1 rules."),
+                "_sort": h["unserved"],
+            })
+        out.sort(key=lambda r: (-r["_sort"], r["territory_id"]))
+        for r in out:
+            del r["_sort"]
+        return out
+
+    def export_territory_list(self, state: str | None = None, region: str | None = None, tier: str | None = None,
+                              level: str = "county") -> dict:
+        filters, rows = self.territory_rows(state, region, tier, level)
+        buf = io.StringIO()
+        w = csv.DictWriter(buf, fieldnames=TERRITORY_COLUMNS, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+        name = "_".join(x for x in ("territories", filters["scope"], filters["tier"] or "all", filters["level"]) if x)
+        out = {"filters": filters, "rows": len(rows), "columns": list(TERRITORY_COLUMNS),
+               "filename": re.sub(r"[^A-Za-z0-9_]+", "_", name).lower() + ".csv", "csv": buf.getvalue(),
+               "note": ("Shaped like a CRM territory import: one row per territory, ranked by score (hexes by "
+                        "unserved homes). addressable_households = households without terrestrial 100/20. Ookla-"
+                        "derived scores: CC BY-NC-SA 4.0, noncommercial use only.")}
+        if not rows:
+            out["note"] = "No territory matches these filters. " + out["note"]
         return out
 
     def _input_effect(self, c: dict, key: str, pcol: str, label: str, weight: float, rank_floor: float) -> dict:
@@ -505,6 +902,20 @@ class Model:
                                    "cadence": "fixed: chosen to end before Starlink's October 2020 public beta"})
             out["weights"]["competition"] = float(i["w_competition"])
             out["conversion_targets"] = int(i["conversion_targets"])
+        if self.has_capacity:
+            out["tiers"] = {t: out["tiers"][t] for t in ("Push", "Grow")} | {"Hold": int(i["hold"])} | \
+                {t: out["tiers"][t] for t in ("Low priority", "Insufficient data")}
+            n_hex = self.con.execute("SELECT count(DISTINCT h3) FROM hex_parts").fetchone()[0]
+            out["sources"] += [
+                {"source": "FCC National Broadband Map (location files, capacity states only)", "as_of": fcc_as_of,
+                 "states": self.capacity_states, "hexes": int(n_hex)},
+                {"source": "CelesTrak Starlink orbital elements (shell counts for the latitude factor)",
+                 "as_of": i["celestrak_snapshot"], "cadence": "daily snapshot on branch celestrak-snapshots"},
+                {"source": "BEAD final-proposal awards (BroadbandExpanded compilation of state final proposals)",
+                 "award_locations": int(float(i["bead_award_locations"])),
+                 "found_in_fcc_files": int(float(i["bead_matched_locations"]))},
+            ]
+            out["capacity_assumptions"] = self._assumptions()
         if check := release_check():
             out["release_check"] = check
         return out
@@ -539,6 +950,11 @@ class Model:
             lines += ["", "competitor_view also reads site/sources/counties/county_providers.csv: provider, kind "
                           "(terrestrial, starlink, gso_satellite, other_leo), wireless_carrier (T-Mobile, Verizon or "
                           "AT&T) and coverage (share of the county's homes the provider covers, any speed)."]
+        if self.has_capacity:
+            lines += [f"| `{k}` | {v} |" for k, v in CAPACITY_DICTIONARY.items()]
+            lines += ["", "The capacity model also reads site/sources/counties/hex_capacity.csv, one row per (hex, county) "
+                          "in the capacity states:", "", "| Column | Meaning |", "| --- | --- |"]
+            lines += [f"| `{k}` | {v} |" for k, v in HEX_DICTIONARY.items()]
         return "\n".join(lines) + "\n"
 
 
@@ -559,6 +975,11 @@ def release_check(path: Path = RELEASE_CHECK) -> dict | None:
         "sources": [{"source": s.get("name"), "in_build": s.get("in_build"), "newest": s.get("latest"),
                      "state": words.get(s.get("state"), s.get("state"))} for s in r.get("sources", [])],
     }
+
+
+def hex_priority(over_ceiling: bool, tier_v1: str | None) -> str | None:
+    """A hex's priority: Hold when over the ceiling in a Push or Grow county, else the county's v1 tier."""
+    return "Hold" if over_ceiling and tier_v1 in hold.HOLD_FROM else tier_v1
 
 
 def _r(v, digits):

@@ -9,9 +9,14 @@ built anywhere (GitHub Actions included) without the raw FCC, ACS or Ookla files
                                               terrestrial ones and every satellite one
 - site/sources/meta/build_info.csv            as-of dates, sources and counts for the site footer
 - site/static/counties.geojson                simplified county outlines for the map
+- site/sources/counties/hex_capacity.csv      weekend 7, when `make capacity` has run: one row per (hex, county)
+                                              in the capacity states, with homes, unserved homes, BEAD award
+                                              counts and the latitude factor. The Hold tier and the MCP what_if
+                                              tool are recomputed from it.
 
 county_score.csv is derived from Ookla data, so it is shared under CC BY-NC-SA 4.0 like the other
 Ookla-derived tables (see the README's Attribution section). county_providers.csv uses only FCC data.
+hex_capacity.csv uses FCC, BEAD (via BroadbandExpanded) and CelesTrak-derived data, not Ookla.
 """
 import csv
 import datetime as dt
@@ -29,6 +34,7 @@ from smm.paths import PROCESSED, RAW_GEO, ROOT, config
 SITE = ROOT / "site"
 COUNTY_CSV = SITE / "sources" / "counties" / "county_score.csv"
 PROVIDERS_CSV = SITE / "sources" / "counties" / "county_providers.csv"
+HEX_CSV = SITE / "sources" / "counties" / "hex_capacity.csv"
 META_CSV = SITE / "sources" / "meta" / "build_info.csv"
 GEOJSON = SITE / "static" / "counties.geojson"
 
@@ -83,6 +89,24 @@ COLUMNS = {
 
 INPUT_NAMES = {"p_need": "need", "p_ability": "ability to pay", "p_headroom": "headroom",
                "p_competition": "competition"}
+# weekend 7: county capacity columns (county_capacity.parquet) -> (CSV column, decimals)
+CAPACITY_COLUMNS = {
+    "tier_v1": ("tier_v1", None),
+    "hold_share": ("hold_share", 3),
+    "hexes": ("hexes", 0),
+    "hold_hexes": ("hold_hexes", 0),
+    "unserved_locations": ("unserved_locations", 0),
+    "bead_terrestrial": ("bead_terrestrial", 0),
+    "bead_fiber": ("bead_fiber", 0),
+    "bead_spacex": ("bead_spacex", 0),
+    "bead_amazon_leo": ("bead_amazon_leo", 0),
+    "bead_terrestrial_share": ("bead_terrestrial_share", 3),
+    "window_closing": ("window_closing", None),
+}
+HEX_COLUMNS = {"h3": None, "county_fips": None, "state": None, "lat": 4, "lon": 4, "lat_factor": 4,
+               "area_scale": 6, "residential": 0, "unserved": 0, "served": 0, "starlink_listed": 0,
+               "bead_terrestrial": 0, "bead_fiber": 0, "bead_spacex": 0, "bead_amazon_leo": 0}
+
 CONVERSION_NOTE = (" It is a conversion target: many homes had satellite internet before Starlink, "
                    "and few can get cable or fiber at 100/20.")
 
@@ -110,6 +134,44 @@ def reason(row: dict, income_floor: float) -> str:
     if row.get("conversion_target") is True:
         text += CONVERSION_NOTE
     return text
+
+
+def capacity_note(row: dict, hold_min_share: float) -> str:
+    """Hold and window-closing sentences for a county in the capacity states."""
+    text = ""
+    if row.get("tier") == "Hold":
+        text += (f" Hold: {row['hold_share']:.0%} of its homes without terrestrial 100/20 are in hexes where assumed "
+                 f"Starlink demand is over the assumed cell capacity (at least {hold_min_share:.0%} makes a "
+                 f"{row['tier_v1']} county Hold).")
+    if row.get("window_closing") is True:
+        text += (f" Window closing: BEAD will bring fiber or other terrestrial service to "
+                 f"{row['bead_terrestrial_share']:.0%} of its unserved homes.")
+    return text
+
+
+def apply_capacity(rows: list[dict], cap: dict[str, dict], cfg: dict) -> None:
+    """Add the capacity columns to every county row, and Hold to the tier, in place."""
+    min_share = float(cfg["capacity"]["hold_min_share"])
+    states = {s.upper() for s in cfg["capacity"]["states"]}
+    for row in rows:
+        c = cap.get(row["county_fips"])
+        row["capacity_modelled"] = c is not None
+        for old, (new, d) in CAPACITY_COLUMNS.items():
+            row[new] = _round(c[old], d) if c else None
+        row["tier_v1"] = row["tier"]
+        if c:
+            if c["tier_v1"] != row["tier"]:
+                raise SystemExit(f"{row['county_fips']}: county_capacity has tier {c['tier_v1']} but the score has "
+                                 f"{row['tier']}. Rerun `make capacity` after `make score`.")
+            row["tier"] = c["tier"]
+            row["reason"] += capacity_note(row, min_share)
+        elif row["state"] in states and row["tier"] != "Insufficient data":
+            print(f"WARNING: {row['county_fips']} {row['county_name']} is in a capacity state but has no hexes")
+
+
+def hex_rows(con: duckdb.DuckDBPyConnection, hex_path) -> list[dict]:
+    rel = con.execute(f"SELECT {', '.join(HEX_COLUMNS)} FROM read_parquet(?) ORDER BY h3, county_fips", [str(hex_path)])
+    return [{k: _round(v, HEX_COLUMNS[k]) for k, v in zip(HEX_COLUMNS, r)} for r in rel.fetchall()]
 
 
 def _round(v, digits):
@@ -184,7 +246,7 @@ def provider_rows(con: duckdb.DuckDBPyConnection, providers_path, keep: set[str]
     return [r for r in (dict(zip(cols, v)) for v in rel.fetchall()) if r["county_fips"] in keep]
 
 
-def build_info(rows: list[dict], cfg: dict, today: dt.date) -> list[dict]:
+def build_info(rows: list[dict], cfg: dict, today: dt.date, capacity_meta: dict | None = None) -> list[dict]:
     tiers = {}
     for r in rows:
         tiers[r["tier"]] = tiers.get(r["tier"], 0) + 1
@@ -223,14 +285,51 @@ def build_info(rows: list[dict], cfg: dict, today: dt.date) -> list[dict]:
         "conversion_min_satellite_pct": comp["conversion_min_satellite_pct"],
         "conversion_max_wired_share": comp["conversion_max_wired_share"],
         "conversion_targets": sum(1 for r in rows if r.get("conversion_target") is True),
-    }]
+    } | (capacity_info(rows, cfg, capacity_meta) if capacity_meta is not None else {})]
+
+
+def capacity_info(rows: list[dict], cfg: dict, meta: dict) -> dict:
+    """Weekend 7: the assumptions and sources the Hold tier was built with."""
+    cap, lat = cfg["capacity"], cfg["capacity"]["latitude"]
+    return {
+        "hold": sum(1 for r in rows if r["tier"] == "Hold"),
+        "capacity_states": " ".join(meta["states"]),
+        "h3_resolution": meta["h3_resolution"],
+        "ceiling_subscribers_per_cell": cap["ceiling_subscribers_per_cell"],
+        "ceiling_reference_latitude": cap["ceiling_reference_latitude"],
+        "take_rate_unserved": cap["take_rate_unserved"],
+        "take_rate_served": cap["take_rate_served"],
+        "hold_min_share": cap["hold_min_share"],
+        "require_low_latency": cap["require_low_latency"],
+        "celestrak_snapshot": meta["celestrak_snapshot"],
+        "footprint_deg": meta["footprint_deg"],
+        "min_elevation_deg": lat["min_elevation_deg"],
+        "shells": "; ".join(f"{s['satellites']} at {s['inclination']}" for s in meta["shells"]),
+        "window_closing_min_share": cfg["bead"]["window_closing_min_share"],
+        "window_closing": sum(1 for r in rows if r.get("window_closing") is True),
+        "bead_award_locations": sum(b["awards"] for b in meta["bead"].values()),
+        "bead_matched_locations": sum(b["matched"] for b in meta["bead"].values()),
+    }
 
 
 def export(score_path, shapes_zip, cfg: dict, today: dt.date | None = None,
            county_csv: Path = COUNTY_CSV, meta_csv: Path = META_CSV, geojson: Path = GEOJSON,
-           providers_path=None, providers_csv: Path = PROVIDERS_CSV) -> dict:
+           providers_path=None, providers_csv: Path = PROVIDERS_CSV,
+           capacity_paths: tuple | None = None, hex_csv: Path = HEX_CSV) -> dict:
+    """capacity_paths: (county_capacity.parquet, hex_capacity.parquet, capacity_meta.json) from `make capacity`."""
     con = duckdb.connect()
     rows = county_rows(con, score_path, cfg)
+    meta, n_hex = None, 0
+    if capacity_paths is not None:
+        county_cap, hex_cap, meta_json = capacity_paths
+        rel = con.execute("SELECT * FROM read_parquet(?)", [str(county_cap)])
+        cols = [d[0] for d in rel.description]
+        cap = {r[0]: dict(zip(cols, r)) for r in rel.fetchall()}
+        apply_capacity(rows, cap, cfg)
+        hexes = hex_rows(con, hex_cap)
+        write_csv(hex_csv, hexes, list(HEX_COLUMNS))
+        n_hex = len({h["h3"] for h in hexes})
+        meta = json.loads(Path(meta_json).read_text())
     write_csv(county_csv, rows)
     n_prov = 0
     if providers_path is not None:
@@ -238,12 +337,13 @@ def export(score_path, shapes_zip, cfg: dict, today: dt.date | None = None,
                              cfg["competition"]["providers_per_county"])
         write_csv(providers_csv, prov, PROVIDER_FIELDS)
         n_prov = len(prov)
-    write_csv(meta_csv, build_info(rows, cfg, today or dt.date.today()))
+    write_csv(meta_csv, build_info(rows, cfg, today or dt.date.today(), meta))
     gj = county_geojson(shapes_zip, {r["county_fips"] for r in rows})
     no_shape = sorted({r["county_fips"] for r in rows} - {f["properties"]["county_fips"] for f in gj["features"]})
     geojson.parent.mkdir(parents=True, exist_ok=True)
     geojson.write_text(json.dumps(gj, separators=(",", ":")))
     return {"counties": len(rows), "shapes": len(gj["features"]), "no_shape": no_shape, "provider_rows": n_prov,
+            "hexes": n_hex, "hold": sum(1 for r in rows if r["tier"] == "Hold"),
             "geojson_mb": geojson.stat().st_size / 1e6, "csv_mb": county_csv.stat().st_size / 1e6}
 
 
@@ -256,11 +356,21 @@ def main() -> None:
     providers = PROCESSED / "county_providers.parquet"
     if not providers.exists():
         raise SystemExit(f"{providers.name} is missing; run `make competitors` first")
-    s = export(PROCESSED / "county_score_v1.parquet", shapes, cfg, providers_path=providers)
+    cap_files = tuple(PROCESSED / f for f in ("county_capacity.parquet", "hex_capacity.parquet", "capacity_meta.json"))
+    if all(f.exists() for f in cap_files):
+        if cap_files[0].stat().st_mtime < (PROCESSED / "county_score_v1.parquet").stat().st_mtime:
+            raise SystemExit("county_capacity.parquet is older than the score: run `make capacity` again")
+    else:
+        print("No capacity model (run `make capacity` for the Hold tier); exporting without it")
+        cap_files = None
+    s = export(PROCESSED / "county_score_v1.parquet", shapes, cfg, providers_path=providers, capacity_paths=cap_files)
     print(f"Wrote {s['counties']} counties to {COUNTY_CSV.relative_to(ROOT)} ({s['csv_mb']:.1f} MB)")
     print(f"Wrote {s['provider_rows']} county-provider rows to {PROVIDERS_CSV.relative_to(ROOT)} "
           f"({PROVIDERS_CSV.stat().st_size / 1e6:.1f} MB)")
     print(f"Wrote {s['shapes']} outlines to {GEOJSON.relative_to(ROOT)} ({s['geojson_mb']:.1f} MB)")
+    if cap_files:
+        print(f"Wrote {s['hexes']} hexes to {HEX_CSV.relative_to(ROOT)} ({HEX_CSV.stat().st_size / 1e6:.1f} MB); "
+              f"{s['hold']} counties are Hold")
     if s["no_shape"]:
         print(f"WARNING: {len(s['no_shape'])} counties have no outline on the map: {s['no_shape'][:10]}")
 

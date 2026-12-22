@@ -1,4 +1,4 @@
-.PHONY: freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
+.PHONY: fcc-locations bead-profile bead celestrak-latest capacity capacity-check weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
 
 acs:
 	uv run --env-file .env python -m smm.ingest_acs
@@ -38,6 +38,39 @@ sanity:
 weekend2: ookla ookla-county score sanity
 
 weekend5: acs-pre-starlink competitors score sanity
+
+# Weekend 7: the capacity model for the states in capacity.states (WA and GA). Needs the FCC location
+# files (data/raw/fcc/README.md), the BEAD award files (data/raw/bead/README.md) and `make score`.
+fcc-locations:
+	uv run python -m smm.locations
+
+bead-profile:
+	uv run python -m smm.bead --profile
+
+bead:
+	uv run python -m smm.bead
+
+# Copy the newest CelesTrak shell counts from the celestrak-snapshots branch (no download from CelesTrak).
+celestrak-latest:
+	mkdir -p data/celestrak
+	git fetch origin celestrak-snapshots
+	git show origin/celestrak-snapshots:starlink_shells_latest.csv > data/celestrak/starlink_shells_latest.csv
+	git show origin/celestrak-snapshots:starlink_daily.csv > data/celestrak/starlink_daily.csv
+	@echo "Copied the CelesTrak snapshot: last line of starlink_daily.csv below"
+	@tail -n 1 data/celestrak/starlink_daily.csv
+
+capacity:
+	uv run python -m smm.capacity
+
+capacity-check:
+	uv run python -m smm.capacity_check
+
+weekend7: fcc-locations bead celestrak-latest capacity capacity-check site-data
+
+# A territory list shaped like a CRM import, from the committed site data. Any of STATE, REGION, TIER, LEVEL:
+#   make territory-list STATE=WA TIER=Push        make territory-list REGION=Pacific LEVEL=county
+territory-list:
+	uv run python -m smm.territory $(if $(STATE),--state "$(STATE)") $(if $(REGION),--region "$(REGION)") $(if $(TIER),--tier "$(TIER)") $(if $(LEVEL),--level "$(LEVEL)")
 
 # Site (needs Node 18 or newer). site-data writes the files the site reads;
 # commit them so GitHub can build the site without the pipeline.
@@ -85,5 +118,5 @@ celestrak:
 # Set the new release in config/weights.yaml first (the data-update issue says what to change).
 # The eval's expected numbers come from the old build, so after a real rebuild some may fail:
 # update the ones that moved for a real reason.
-rebuild: acs acs-pre-starlink county ookla ookla-county competitors score sanity site-data freshness-write test eval
+rebuild: acs acs-pre-starlink county ookla ookla-county competitors score sanity fcc-locations bead celestrak-latest capacity capacity-check site-data freshness-write test eval
 	@echo "Rebuilt. Read the sanity output above, then commit site/sources/, site/static/counties.geojson and docs/freshness.*"

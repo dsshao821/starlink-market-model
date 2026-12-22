@@ -2,7 +2,7 @@
 # answer must contain. `make eval` starts the server over stdio, makes every call and checks it.
 # CI runs it on every pull request against the committed site data (the real build).
 #
-# Expected values come from the build of 2026-12-20 (weekend 5). When you rebuild with new data
+# Expected values come from the build of 2026-12-20 (weekend 5); the weekend 7 questions at the end too. When you rebuild with new data
 # (make score && make site-data), facts like ranks and counts can move: rerun `make eval`, check
 # each failure is a real change and not a bug, then update the number here in the same commit.
 #
@@ -197,3 +197,49 @@
     - {path: "inputs[input=Competition].percentile", at_most: 0.3}
     - {path: "inputs[input=Competition].effect_on_fit", at_most: 0.99}
     - {path: "inputs[input=Competition].raw.terrestrial_providers", at_least: 5}
+
+# Weekend 7: what_if and export_territory_list. These run on the build without the capacity model;
+# the Hold and hex questions get added with the first real capacity build.
+- id: what-if-unchanged
+  question: If nothing changes, which counties change tier?
+  call: {tool: what_if, args: {}}
+  expect:
+    - {path: changed_tier.count, equals: 0}
+    - {path: "top_counties[0].county_fips", equals: "06037"}
+
+- id: what-if-double-need
+  question: What if need counted twice as much? Which counties change tier?
+  call: {tool: what_if, args: {weights: {need: 0.9}, n: 5}}
+  expect:
+    - {path: changes.weights.need.scenario, equals: 0.9}
+    - {path: changed_tier.count, at_least: 100}
+    - {path: changed_tier.counties, length: 5}
+    - {path: "changed_tier.counties[0].county_fips", equals: "06037"}   # Los Angeles drops to Grow: fit too weak
+    - {path: "changed_tier.counties[0].to", equals: Grow}
+
+- id: what-if-washington-no-competition
+  question: In Washington, what happens if competition is left out of the score?
+  call: {tool: what_if, args: {weights: {competition: 0}, state: WA}}
+  expect:
+    - {path: scope, equals: WA}
+    - {path: "top_counties[*].state", all_equal: WA}
+
+- id: what-if-ceiling-without-capacity
+  question: What if a Starlink cell could serve 300 subscribers?
+  call: {tool: what_if, args: {ceiling_subscribers_per_cell: 300}}
+  expect:
+    - {error_contains: "no capacity model yet"}
+
+- id: territory-wa-push
+  question: Export Washington's Push counties as a CRM territory list.
+  call: {tool: export_territory_list, args: {state: WA, tier: Push}}
+  expect:
+    - {path: rows, equals: 23}
+    - {path: csv, contains: "territory_id,territory_name,territory_type,state,priority"}
+    - {path: csv, contains: "53011,\"Clark County, Washington\",county,WA,Push"}   # first by score
+
+- id: territory-too-big
+  question: Give me a territory list for the whole South.
+  call: {tool: export_territory_list, args: {region: South}}
+  expect:
+    - {error_contains: "more than 500"}
