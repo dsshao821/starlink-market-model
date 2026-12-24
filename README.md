@@ -28,6 +28,19 @@ v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits f
 
 A separate flag marks 165 counties as conversion targets: their satellite share in 2015-2019, before Starlink sold to consumers, was in the top quarter, and fewer than half of homes can get cable or fiber at 100/20. In 114 of them the satellite share has grown less than 30% since then, or fallen, so much of that satellite base may still be Viasat or HughesNet (the survey can't tell which satellite). Okanogan County, WA is the other kind: its satellite share went from 13.7% to 25.3%, which is likely Starlink already selling there, and that high share is what keeps it Low priority on headroom.
 
+**Weekend 7 (capacity model, Washington and Georgia).** With the assumed cell capacity (114 subscribers per
+res-5 hex, scaled by latitude) and take rates (20% of unserved homes, 1% of served), 67 counties move from Push or
+Grow to **Hold**: 16 of Washington's 32 and 51 of Georgia's 63. In Washington they are the Puget Sound and I-5
+counties (Clark, Pierce, Snohomish, King, Kitsap and others) plus Spokane, where tens of thousands of homes without
+terrestrial 100/20 share a few cells. In Georgia the north is fullest: 82% of the unserved homes between 34 and 35 N
+sit in hexes over the ceiling, against 36% between 31 and 32 N. That north-south split matches the restricted band
+Hasan (arXiv 2611.34050) found in Starlink's December prices. Against the same paper, 71% of Starlink's BEAD award
+locations in Washington and 51% in Georgia fall in hexes over the ceiling, where Starlink offered only its Max plan
+at 75% and 41%. Both put Washington higher, but that is a comparison of two state totals, not of places. Hold is
+very sensitive to the assumed capacity: at 228 subscribers per cell it covers 26 counties, at 57 it covers 86. 140
+counties are window closing: BEAD will bring fiber, cable or fixed wireless to a quarter or more of their unserved
+homes. Tiers now: Push 624, Grow 976, Hold 67, Low priority 1,553.
+
 ## Status
 
 | Milestone | State |
@@ -38,7 +51,7 @@ A separate flag marks 165 counties as conversion targets: their satellite share 
 | 4. MCP server | done |
 | 5. Competitor layer | done |
 | 6. Automation | done |
-| 7. Capacity model (WA and GA) | code in, first real run pending |
+| 7. Capacity model (WA and GA) | done |
 | 8. Polish | not started |
 
 ## Quick start

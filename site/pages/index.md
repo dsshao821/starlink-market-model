@@ -16,7 +16,7 @@ select
     market_hh,
     reason,
     '/county/' || county_fips as link,
-    case tier when 'Push' then 1 when 'Grow' then 2 when 'Low priority' then 3 else 4 end as tier_order
+    case tier when 'Push' then 1 when 'Grow' then 2 when 'Hold' then 3 when 'Low priority' then 4 else 5 end as tier_order
 from counties.county_score
 order by tier_order, score_rank
 ```
@@ -43,11 +43,12 @@ An unofficial model that ranks <Value data={info} column=scored fmt="#,##0" /> U
 <Grid cols=4>
   <BigValue data={info} value=push title="Push counties" fmt="#,##0" />
   <BigValue data={info} value=grow title="Grow counties" fmt="#,##0" />
+  <BigValue data={info} value=hold title="Hold (WA and GA)" fmt="#,##0" />
   <BigValue data={info} value=low_priority title="Low priority" fmt="#,##0" />
   <BigValue data={info} value=insufficient title="Not scored" fmt="#,##0" />
 </Grid>
 
-**Push** means strong fit and a large market. **Grow** means a good fit but a smaller or weaker market. **Low priority** means good existing internet, weak fit, or median income under <Value data={info} column=income_floor fmt=usd0 />. A fourth tier, **Hold** (strong demand in an area that is likely congested), needs the capacity model and comes later. [How the score works](/methodology).
+**Push** means strong fit and a large market. **Grow** means a good fit but a smaller or weaker market. **Low priority** means good existing internet, weak fit, or median income under <Value data={info} column=income_floor fmt=usd0 />. **Hold** means strong demand in an area where Starlink's network is likely full. It is modelled only in <Value data={info} column=capacity_states />, and it rests on an assumed cell capacity, not on Starlink data. [How the score works](/methodology).
 
 ## The map
 

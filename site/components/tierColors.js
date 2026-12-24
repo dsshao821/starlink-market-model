@@ -8,4 +8,4 @@ export const TIER_COLORS = {
 };
 // What the site calls each tier in text
 export const TIER_LABELS = { 'Insufficient data': 'Not scored' };
-export const TIER_ORDER = ['Push', 'Grow', 'Low priority', 'Insufficient data'];
+export const TIER_ORDER = ['Push', 'Grow', 'Hold', 'Low priority', 'Insufficient data'];

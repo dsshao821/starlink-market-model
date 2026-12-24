@@ -934,6 +934,8 @@ class Model:
             v = self.info.get(col, "?")
             if fmt == "usd0":
                 return f"${float(v):,.0f}"
+            if fmt == "pct0":
+                return f"{float(v):.0%}"
             return str(v)
 
         text = re.sub(r"<Value data=\{info\} column=(\w+)(?: fmt=(\w+))? */>", value, text)
