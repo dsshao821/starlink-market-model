@@ -2,7 +2,7 @@
 # answer must contain. `make eval` starts the server over stdio, makes every call and checks it.
 # CI runs it on every pull request against the committed site data (the real build).
 #
-# Expected values come from the build of 2026-12-20 (weekend 5). When you rebuild with new data
+# Expected values come from the build of 2026-12-23 (weekend 7: the capacity model for WA and GA). When you rebuild with new data
 # (make score && make site-data), facts like ranks and counts can move: rerun `make eval`, check
 # each failure is a real change and not a bug, then update the number here in the same commit.
 #
@@ -33,11 +33,11 @@
   question: What are the top 5 Grow counties in Washington state?
   call: {tool: top_markets, args: {state: WA, tier: grow, n: 5}}
   expect:
-    - {path: total_matching, equals: 9}
+    - {path: total_matching, equals: 8}                   # King moved to Hold in weekend 7
     - {path: counties, length: 5}
     - {path: "counties[*].tier", all_equal: Grow}
-    - {path: "counties[0].county_fips", equals: "53033"}   # King
-    - {path: note, contains: "top 5 of 9"}
+    - {path: "counties[0].county_fips", equals: "53037"}   # Kittitas
+    - {path: note, contains: "top 5 of 8"}
 
 - id: why-los-angeles
   question: Why is Los Angeles County a Push market when it is so well served?
@@ -95,14 +95,23 @@
     - {path: "sources[0].as_of", equals: "2026-06-30"}
     - {path: "sources[1].as_of", equals: "2020-2024 5-year"}
     - {path: "sources[2].as_of", equals: "2026 Q3"}
-    - {path: "tiers.Push", equals: 657}
+    - {path: "tiers.Push", equals: 624}
+    - {path: "tiers.Hold", equals: 67}
 
-- id: no-hold-yet
+- id: hold-counties
   question: Which counties are Hold tier?
   call: {tool: top_markets, args: {tier: Hold}}
   expect:
-    - {path: counties, length: 0}
-    - {path: note, contains: "capacity model"}
+    - {path: total_matching, equals: 67}
+    - {path: "counties[*].tier", all_equal: Hold}
+    - {path: "counties[0].county_fips", equals: "53011"}   # Clark, WA
+
+- id: hold-outside-capacity-states
+  question: Which Texas counties are Hold?
+  call: {tool: top_markets, args: {state: TX, tier: Hold}}
+  expect:
+    - {path: total_matching, equals: 0}
+    - {path: note, contains: "only modelled in WA, GA"}
 
 - id: not-scored
   question: Is De Baca County, New Mexico scored?
@@ -197,3 +206,84 @@
     - {path: "inputs[input=Competition].percentile", at_most: 0.3}
     - {path: "inputs[input=Competition].effect_on_fit", at_most: 0.99}
     - {path: "inputs[input=Competition].raw.terrestrial_providers", at_least: 5}
+
+# Weekend 7: what_if, export_territory_list, Hold and hexes.
+- id: what-if-unchanged
+  question: If nothing changes, which counties change tier?
+  call: {tool: what_if, args: {}}
+  expect:
+    - {path: changed_tier.count, equals: 0}
+    - {path: "top_counties[0].county_fips", equals: "06037"}
+
+- id: what-if-double-need
+  question: What if need counted twice as much? Which counties change tier?
+  call: {tool: what_if, args: {weights: {need: 0.9}, n: 5}}
+  expect:
+    - {path: changes.weights.need.scenario, equals: 0.9}
+    - {path: changed_tier.count, at_least: 100}
+    - {path: changed_tier.counties, length: 5}
+    - {path: "changed_tier.counties[0].county_fips", equals: "06037"}   # Los Angeles drops to Grow: fit too weak
+    - {path: "changed_tier.counties[0].to", equals: Grow}
+
+- id: what-if-washington-no-competition
+  question: In Washington, what happens if competition is left out of the score?
+  call: {tool: what_if, args: {weights: {competition: 0}, state: WA}}
+  expect:
+    - {path: scope, equals: WA}
+    - {path: "top_counties[*].state", all_equal: WA}
+
+- id: what-if-double-ceiling
+  question: What if a Starlink cell could serve twice as many subscribers?
+  call: {tool: what_if, args: {ceiling_subscribers_per_cell: 228}}
+  expect:
+    - {path: changes.capacity.ceiling_subscribers_per_cell.build, equals: 114.0}
+    - {path: "tier_counts.build.Hold", equals: 67}
+    - {path: "tier_counts.scenario.Hold", equals: 26}
+    - {path: changed_tier.count, equals: 41}
+    - {path: "changed_tier.counties[*].from", all_equal: Hold}
+
+- id: what-if-bad-take-rate
+  question: What if every unserved home took Starlink twice over?
+  call: {tool: what_if, args: {take_rate_unserved: 2}}
+  expect:
+    - {error_contains: "between 0 and 1"}
+
+- id: explain-hold
+  question: Why is Clark County, WA Hold?
+  call: {tool: explain_area, args: {area: "Clark County, WA"}}
+  expect:
+    - {path: tier, equals: Hold}
+    - {path: tier_rule.rule, equals: hold}
+    - {path: tier_rule.county.tier_v1, equals: Push}
+    - {path: capacity.hold_share, at_least: 0.9}
+    - {path: capacity.assumptions.note, contains: "not facts"}
+
+- id: explain-hex
+  question: What's going on in hex 8528f073fffffff?
+  call: {tool: explain_area, args: {area: "8528f073fffffff"}}
+  expect:
+    - {path: priority, equals: Hold}
+    - {path: over_ceiling, equals: true}
+    - {path: "counties[0].county_fips", equals: "53011"}
+    - {path: homes.unserved, equals: 3814}
+
+- id: territory-wa-push
+  question: Export Washington's Push counties as a CRM territory list.
+  call: {tool: export_territory_list, args: {state: WA, tier: Push}}
+  expect:
+    - {path: rows, equals: 8}                             # 15 of the 23 moved to Hold in weekend 7
+    - {path: csv, contains: "territory_id,territory_name,territory_type,state,priority"}
+    - {path: csv, contains: "53039,\"Klickitat County, Washington\",county,WA,Push"}   # first by score
+
+- id: territory-wa-hold-hexes
+  question: List Washington's Hold hexes as territories.
+  call: {tool: export_territory_list, args: {state: WA, tier: Hold, level: hex}}
+  expect:
+    - {path: rows, equals: 131}
+    - {path: csv, contains: "h3_res5,WA,Hold"}
+
+- id: territory-too-big
+  question: Give me a territory list for the whole South.
+  call: {tool: export_territory_list, args: {region: South}}
+  expect:
+    - {error_contains: "more than 500"}

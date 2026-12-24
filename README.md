@@ -28,6 +28,21 @@ v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits f
 
 A separate flag marks 165 counties as conversion targets: their satellite share in 2015-2019, before Starlink sold to consumers, was in the top quarter, and fewer than half of homes can get cable or fiber at 100/20. In 114 of them the satellite share has grown less than 30% since then, or fallen, so much of that satellite base may still be Viasat or HughesNet (the survey can't tell which satellite). Okanogan County, WA is the other kind: its satellite share went from 13.7% to 25.3%, which is likely Starlink already selling there, and that high share is what keeps it Low priority on headroom.
 
+**Weekend 7 (capacity model, Washington and Georgia).** With the assumed cell capacity (114 subscribers per
+res-5 hex, scaled by latitude) and take rates (20% of unserved homes, 1% of served), 67 counties move from Push or
+Grow to **Hold**: 16 of Washington's 32 and 51 of Georgia's 63. In Washington they are the Puget Sound and I-5
+counties (Clark, Pierce, Snohomish, King, Kitsap and others) plus Spokane, where tens of thousands of homes without
+terrestrial 100/20 share a few cells. In Georgia the north is fullest: 82% of the unserved homes between 34 and 35 N
+sit in hexes over the ceiling, against 36% between 31 and 32 N. That north-south split matches the restricted band
+Hasan (arXiv 2611.34050) found in Starlink's December prices. Against the same paper, 71% of Starlink's BEAD award
+locations in Washington and 51% in Georgia fall in hexes over the ceiling, where Starlink offered only its Max plan
+at 75% and 41%. The base rates matter here: hexes over the ceiling hold 62% of all unserved homes in Washington and
+64% in Georgia, so Washington's award locations are more likely than average to be in one, and Georgia's less
+likely. Both put Washington higher, but that is a comparison of two state totals, not of places. Hold is
+very sensitive to the assumed capacity: at 228 subscribers per cell it covers 26 counties, at 57 it covers 86. 140
+counties are window closing: BEAD will bring fiber, cable or fixed wireless to a quarter or more of their unserved
+homes. Tiers now: Push 624, Grow 976, Hold 67, Low priority 1,553.
+
 ## Status
 
 | Milestone | State |
@@ -38,7 +53,7 @@ A separate flag marks 165 counties as conversion targets: their satellite share 
 | 4. MCP server | done |
 | 5. Competitor layer | done |
 | 6. Automation | done |
-| 7. Capacity model | not started |
+| 7. Capacity model (WA and GA) | done |
 | 8. Polish | not started |
 
 ## Quick start
@@ -62,6 +77,22 @@ make test
 make eval                     # ask the MCP server the questions in evals/mcp_eval.yaml
 make freshness                # is the committed build on the newest FCC, ACS and Ookla releases?
 make rebuild                  # after a new release: every step above from acs to eval, plus the badge
+```
+
+Weekend 7 adds the capacity model for Washington and Georgia. It needs the FCC location files and the BEAD award
+files, which `make fetch-raw` downloads (the FCC part needs `FCC_USERNAME` and `FCC_API_TOKEN` in `.env`, the same
+values as the GitHub secrets; `data/raw/fcc/README.md` and `data/raw/bead/README.md` have the by-hand way):
+
+```bash
+make fetch-raw                # FCC location files for WA and GA, every fixed technology, and the BEAD award files
+make fcc-locations            # FCC location files -> one row per home, per state
+make bead-profile             # check the BEAD files' columns, then
+make bead                     # BEAD awards in WA and GA
+make celestrak-latest         # copy the newest shell counts from the celestrak-snapshots branch
+make capacity                 # hexes, the Hold tier and the window-closing flag
+make capacity-check           # location vs county checks, Hold by state, the comparison with Starlink's prices
+make site-data                # now also writes site/sources/counties/hex_capacity.csv
+make territory-list STATE=WA TIER=Push   # a CRM-shaped territory list as CSV (also REGION=, LEVEL=hex)
 ```
 
 ### Site
@@ -119,6 +150,8 @@ A small, read-only [MCP](https://modelcontextprotocol.io) server lets Claude (or
 | `explain_area` | county FIPS or name (`06037`, `Kern County, CA`) | each input's raw value, percentile, weight and how much it raised or lowered fit; market size; the tier rule it met |
 | `compare_areas` | 2 to 5 counties | side by side: tier, rank, score and inputs |
 | `competitor_view` | county FIPS or name | share of homes offered 100/20 by cable, fiber and fixed wireless; competitive pressure and how it moved fit; providers by name; the conversion-target flag and why |
+| `what_if` | weights, cell ceiling, take rates, Hold share, state, n | tier counts before and after, the counties that change tier, the re-ranked top counties |
+| `export_territory_list` | state or Census region, tier, level (county or hex) | a CSV shaped like a CRM territory import: id, name, priority, rank, score, addressable households, flags, rationale |
 | `data_freshness` | none | build date, as-of date and county counts per source |
 
 Two resources go with them: `smm://methodology` (the site's methodology page with this build's weights) and `smm://data-dictionary`. Every tool runs a fixed, parameterized DuckDB query; there is no free-form SQL tool.
@@ -133,7 +166,7 @@ If Claude Desktop can't find `uv`, put its full path (from `which uv`) in `comma
 
 **Claude Code.** From the repo folder: `claude mcp add starlink-market-model -- uv --directory "$PWD" run smm-mcp`
 
-**Eval.** `evals/mcp_eval.yaml` holds 22 plain-English questions, the tool call that should answer each and what the answer must contain. `make eval` starts the server over stdio, the way Claude Desktop does, and checks every answer. GitHub Actions runs it with the unit tests on every pull request (`.github/workflows/tests.yml`). The expected numbers are from the current build, so after a rebuild, rerun `make eval` and update any number that moved for a real reason.
+**Eval.** `evals/mcp_eval.yaml` holds 28 plain-English questions, the tool call that should answer each and what the answer must contain. `make eval` starts the server over stdio, the way Claude Desktop does, and checks every answer. GitHub Actions runs it with the unit tests on every pull request (`.github/workflows/tests.yml`). The expected numbers are from the current build, so after a rebuild, rerun `make eval` and update any number that moved for a real reason.
 
 ## Data sources
 
@@ -145,6 +178,9 @@ If Claude Desktop can't find `uv`, put its full path (from `which uv`) in `comma
 | Ookla open data, fixed tiles (2026 Q3) | median download per county | CC BY-NC-SA 4.0 |
 | Census cartographic county boundaries (2021, 1:500k) | assigning Ookla tiles to counties | public domain |
 | CelesTrak GP data (daily, from milestone 6) | Starlink satellites by orbital shell | free; [usage policy](https://celestrak.org/usage-policy.php) |
+| FCC location-level availability files, WA and GA (milestone 7) | homes with and without terrestrial 100/20, by H3 hex | US government, public; location ids come from the CostQuest Fabric and stay on your machine |
+| [BroadbandExpanded BEAD final proposal data](https://broadbandexpanded.com/funding/beadfinalproposaldata) (ACLP at New York Law School), compiled from state BEAD final proposals (milestone 7) | BEAD awards by location, technology and awardee | free with attribution; not a substitute for the states' own data |
+| Hasan, [A National View into Starlink's Evolving Pricing and Affordability](https://arxiv.org/abs/2611.34050), arXiv 2611.34050 v2, Dec 2026 | validation only: share of Starlink's BEAD locations with Max-only or surcharged prices | cited figures only |
 
 ## Method, assumptions and limits
 
@@ -175,6 +211,55 @@ Tiers: **Low priority** for counties whose income is under $40,000 (low ability 
 
 Ookla tiles (about 610 m square) go to the county that contains their centre point. Speedtest data measures all fixed internet in a tile, not Starlink, and tests cluster where people test, which is why it is only 30% of need.
 
+### Capacity model (weekend 7, Washington and Georgia)
+
+Starlink sells nearly everywhere, but a satellite beam can serve only so many homes, so where demand is strong the
+network may already be full. That is the **Hold** tier: strong demand in an area that is likely congested.
+Starlink publishes no cell capacity, so every number here is an assumption in `config/weights.yaml` (`capacity`),
+and the MCP `what_if` tool and `make capacity-check` show how far Hold moves when you change them.
+
+- **Hexes.** Each home in the FCC location files carries an H3 resolution-8 hex. Homes are rolled up to resolution 5
+  (about 253 km2), the plan's guess at a Starlink cell, and split by county where a hex crosses a county line. A
+  home is unserved when no terrestrial provider offers it residential 100/20 Mbps with low latency (the BEAD
+  definition; `require_low_latency` turns the latency part off). Hexes on a state border count only that state's
+  homes.
+- **Demand** per hex = unserved homes x 20% + served homes x 1% (assumed take rates).
+- **City homes count at full weight.** The capacity check counts every unserved home the same, while the score
+  counts urban unserved homes at 0.25 (`score_v1.urban_weight`). The location files carry no urban or rural mark,
+  so the two don't match. A rough estimate using county-level urban shares leaves Washington at 16 Hold counties
+  and moves Georgia from 51 to 47.
+- **Ceiling** per hex = 114 subscribers x latitude factor x area scale. 114 households per cell at 100/20 is the
+  Fiber Broadband Association's estimate for the 2024 fleet, from an industry with a reason to lowball it. The
+  latitude factor is how many Starlink satellites pass over the hex's latitude relative to 38 N, from the daily
+  CelesTrak shell counts: satellites linger near the latitude of their orbit's inclination, so the 53 degree shells
+  put more satellites over Washington than over Georgia. A dish can use satellites up to about 8.5 degrees of
+  latitude away (550 km up, 25 degrees above the horizon), so the density is averaged over that band.
+- **Hold.** A hex is over the ceiling when its demand is higher. A Push or Grow county becomes Hold when at least half
+  of its unserved homes are in hexes over the ceiling. Low priority stays Low priority. Hex-level territories
+  (`export_territory_list` with level hex) let you sell the hexes that aren't full inside a Hold county.
+- **Window closing** (a flag, not in the score): BEAD awards for fiber, cable or fixed wireless cover at least 25% of
+  a county's unserved homes, so new terrestrial service is coming in the next few years. Sell now, expect churn.
+  BEAD awards to Starlink and Amazon Leo are counted separately.
+
+**Validation: what the comparison with Starlink's prices can and can't show.** Hasan (arXiv 2611.34050) priced
+Starlink at about 166,000 H3 resolution-6 cells in October to December 2026. By December, outside Alaska, Starlink
+had replaced sold-out areas and surcharges with offering only its Max plan where the network is busy. Among the
+locations where Starlink is slated for BEAD awards, 75.3% in Washington (28,339 locations) and 40.6% in Georgia
+(12,844) were Max-only or surcharged, and 78.8% and 72.2% had some price constraint. `make capacity-check` puts the
+share of Starlink's BEAD award locations that fall in hexes over the ceiling next to those numbers, and next to the
+share of all unserved homes in those hexes.
+
+- It can show whether the model's assumptions put roughly as much of each state's Starlink BEAD footprint in
+  congested cells as Starlink's own pricing does, and whether the two states differ in the same direction.
+- It can't show that the model picks the same places. The paper publishes no cell-level data, so only state totals
+  can be compared, and two maps can agree on a share while disagreeing on every cell.
+- It can't validate the ceiling. Max-only pricing is Starlink's commercial choice, which the paper says isn't a
+  direct observation of capacity and isn't explained by satellite visibility alone. Matching the share by tuning
+  the ceiling would be fitting one number to one number, so the default ceiling stays the published estimate.
+- The BEAD locations are a biased sample: unserved, mostly rural homes, which is where the model's demand is.
+- The paper's cells (resolution 6, about 36 km2) are smaller than this model's (resolution 5). Set
+  `capacity.h3_resolution: 6` to try theirs; the ceiling is scaled by area so it stays per res-5 cell.
+
 ### Known data issues
 
 - **Connecticut geography.** ACS 2020-2024 reports Connecticut as 9 planning regions, but the FCC still uses the 8 old counties. `make acs` pulls Connecticut at town level and rolls the towns up to the old counties with the Census crosswalk in `data/reference/`. Counts are summed and the ingest stops if households don't add up. Median income is the household-weighted average of town medians, so it is an approximation for those 8 counties.
@@ -183,6 +268,9 @@ Ookla tiles (about 610 m square) go to the county that contains their centre poi
 - **Territories.** 11 FCC rows (American Samoa, Guam, Northern Mariana Islands, US Virgin Islands) have no ACS row because ACS county data covers only the states, DC and Puerto Rico. They are outside the model.
 
 ## Attribution
+
+BEAD award data: [BroadbandExpanded](https://broadbandexpanded.com/funding/beadfinalproposaldata), a project of the
+ACLP at New York Law School, compiled from state BEAD final proposals. It is not a substitute for the states' own data.
 
 Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps was accessed on 13 December 2026 from [AWS](https://aws.amazon.com/marketplace/pp/prodview-breawk6ljkovm#resources). Based on this project's analysis of Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps for Q3 2026. Ookla trademarks used under license and reprinted with permission. Ookla data is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); tables derived from it in this repo (`ookla_county`, `county_score_v1` and the site's `county_score.csv`) are shared under the same license and for noncommercial use.
 

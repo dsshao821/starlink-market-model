@@ -134,3 +134,58 @@ def test_reason_can_name_competition():
     row = {"tier": "Grow", "p_need": 0.6, "p_ability": 0.5, "p_headroom": 0.7, "p_competition": 0.02,
            "median_hh_income": 60000, "conversion_target": False}
     assert reason(row, 40000).endswith("Weakest: competition (bottom 2%).")
+
+
+def test_export_with_the_capacity_model(tmp_path):
+    """Weekend 7: Hold replaces Push or Grow, the hexes are written and build_info carries the assumptions."""
+    import copy
+
+    import pytest
+
+    sp = scored_parquet(tmp_path)
+    tiers = dict(duckdb.sql(f"SELECT county_fips, tier FROM read_parquet('{sp}')").fetchall())
+    held = next(f for f, t in tiers.items() if t in ("Push", "Grow"))
+    closing = next(f for f, t in tiers.items() if t == "Low priority")
+    con = duckdb.connect()
+    con.execute("""CREATE TABLE c (county_fips VARCHAR, state VARCHAR, tier_v1 VARCHAR, tier VARCHAR, hold_share DOUBLE,
+                   hexes INT, hold_hexes INT, unserved_locations INT, bead_terrestrial INT, bead_fiber INT,
+                   bead_spacex INT, bead_amazon_leo INT, bead_terrestrial_share DOUBLE, window_closing BOOLEAN)""")
+    con.execute("INSERT INTO c VALUES (?, 'AL', ?, 'Hold', 0.8, 2, 1, 500, 0, 0, 40, 0, 0.0, false), "
+                "(?, 'AL', 'Low priority', 'Low priority', 1.0, 1, 1, 100, 60, 60, 0, 0, 0.6, true)",
+                [held, tiers[held], closing])
+    con.execute(f"COPY c TO '{tmp_path / 'cap.parquet'}' (FORMAT parquet)")
+    con.execute(f"""COPY (SELECT '85264003fffffff' AS h3, '{held}' AS county_fips, 'AL' AS state, 33.123456 AS lat,
+                    -86.5 AS lon, 0.91 AS lat_factor, 1.0 AS area_scale, 600 AS residential, 500 AS unserved,
+                    100 AS served, 600 AS starlink_listed, 0 AS bead_terrestrial, 0 AS bead_fiber, 40 AS bead_spacex,
+                    0 AS bead_amazon_leo) TO '{tmp_path / 'hex.parquet'}' (FORMAT parquet)""")
+    meta = {"states": ["AL"], "h3_resolution": 5, "celestrak_snapshot": "2026-12-22", "footprint_deg": 8.45,
+            "shells": [{"inclination": 53.1, "satellites": 4400}],
+            "bead": {"AL": {"awards": 120, "matched": 100, "spacex": 40, "spacex_matched": 40}}}
+    (tmp_path / "meta.json").write_text(json.dumps(meta))
+    cfg = copy.deepcopy(config())
+    cfg["capacity"]["states"] = ["AL"]
+    out = tmp_path / "site"
+    fips = list(tiers)
+    s = export(sp, write_shapes(tmp_path, fips), cfg, dt.date(2026, 12, 22), county_csv=out / "c.csv",
+               meta_csv=out / "m.csv", geojson=out / "g.geojson", hex_csv=out / "h.csv",
+               capacity_paths=(tmp_path / "cap.parquet", tmp_path / "hex.parquet", tmp_path / "meta.json"))
+    assert s["hold"] == 1 and s["hexes"] == 1
+    by = {r["county_fips"]: r for r in csv.DictReader(open(out / "c.csv"))}
+    assert by[held]["tier"] == "Hold" and by[held]["tier_v1"] == tiers[held] and by[held]["capacity_modelled"] == "True"
+    assert "Hold: 80% of its homes" in by[held]["reason"]
+    assert by[closing]["tier"] == "Low priority" and "Window closing: BEAD will bring" in by[closing]["reason"]
+    other = next(f for f in fips if f not in (held, closing))
+    assert by[other]["capacity_modelled"] == "False" and by[other]["hold_share"] == ""
+    hexes = list(csv.DictReader(open(out / "h.csv")))
+    assert hexes[0]["lat"] == "33.1235" and hexes[0]["county_fips"] == held
+    m = list(csv.DictReader(open(out / "m.csv")))[0]
+    assert (m["hold"], m["capacity_states"], m["ceiling_subscribers_per_cell"], m["window_closing"]) == ("1", "AL", "114", "1")
+    assert m["bead_award_locations"] == "120" and m["celestrak_snapshot"] == "2026-12-22"
+
+    # a capacity build made from an older score is refused
+    con.execute(f"COPY (SELECT * REPLACE ('Grow' AS tier_v1) FROM c WHERE county_fips = '{closing}') "
+                f"TO '{tmp_path / 'stale.parquet'}' (FORMAT parquet)")
+    with pytest.raises(SystemExit, match="Rerun `make capacity`"):
+        export(sp, write_shapes(tmp_path, fips), cfg, dt.date(2026, 12, 22), county_csv=out / "c.csv",
+               meta_csv=out / "m.csv", geojson=out / "g.geojson", hex_csv=out / "h.csv",
+               capacity_paths=(tmp_path / "stale.parquet", tmp_path / "hex.parquet", tmp_path / "meta.json"))

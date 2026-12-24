@@ -88,7 +88,7 @@ tiers:
   grow_min_fit_pct: 0.25          # ... with fit out of the bottom quarter, or
   grow_any_size_fit_pct: 0.75     # fit in the top quarter at any size (good fit, smaller market)
   # Everything else is Low priority.
-  # Hold comes from the capacity model in weekend 7; no county is Hold in v1.
+  # Hold comes from the capacity model (weekend 7, the capacity section below), only in its states.
 
 sanity:
   known_counties:                 # printed with their inputs so you can judge them by eye
@@ -116,3 +116,72 @@ celestrak:
     "53": [48, 60]
     "70": [60, 80]
     "97": [80, 100]
+
+capacity:
+  # Weekend 7: the capacity check on Starlink-cell-sized hexes (smm.locations, smm.bead, smm.capacity).
+  # Cell capacity isn't public. Every number in this section is an ASSUMPTION to vary, not a fact:
+  # the MCP what_if tool and `make capacity-check` show how the Hold tier moves when you change them.
+  states: ["WA", "GA"]            # location files are large, so the hex check runs for a few states only
+  h3_resolution: 5                # ~253 km2, the plan's guess at a Starlink cell. Hasan (arXiv 2611.34050)
+                                  # found Starlink's prices uniform within res-6 cells (~36 km2); 6 also works:
+                                  # the ceiling below is scaled by hex area, so it stays per res-5 cell.
+  ceiling_subscribers_per_cell: 114   # subscribers one res-5 cell can serve at 100/20. Fiber Broadband
+                                  # Association LEO study (2024 fleet): an industry with a reason to lowball it.
+  ceiling_reference_latitude: 38.0    # the ceiling holds at this latitude (about the population centre of the
+                                  # lower 48); elsewhere it is scaled by satellite density from CelesTrak
+  take_rate_unserved: 0.20        # share of homes without terrestrial 100/20 assumed to take Starlink
+  take_rate_served: 0.01          # share of homes with terrestrial 100/20 assumed to take it anyway
+  hold_min_share: 0.50            # a Push or Grow county is Hold when at least this share of its unserved
+                                  # homes are in hexes over the ceiling
+  require_low_latency: true       # count a terrestrial 100/20 offer as service only if low latency (as BEAD does)
+  latitude:
+    altitude_km: 550              # typical shell altitude, for the footprint below
+    min_elevation_deg: 25         # a dish talks to satellites at least this far above the horizon;
+                                  # with the altitude this sets how far away (in latitude) a satellite can serve
+    shells_file: "data/celestrak/starlink_shells_latest.csv"   # `make celestrak-latest` copies it from the
+                                  # celestrak-snapshots branch (the daily workflow writes it)
+
+bead:
+  # Weekend 7: BEAD awards for the capacity states. There is no national file: each state publishes its
+  # final proposal. BroadbandExpanded (ACLP at New York Law School) compiles them in NTIA's final-proposal
+  # format: https://broadbandexpanded.com/funding/beadfinalproposaldata (attribute it and link back).
+  # Download LOCATION, PROJECT and SUBGRANTEE (parquet or CSV) into data/raw/bead/ (`make fetch-bead` does it).
+  # See data/raw/bead/README.md.
+  download:
+    version: "2026-08-27"         # BroadbandExpanded's version; a newer one has new file names on its page
+    files:
+      locations: "https://broadbandexpanded.com/files/data/bead/LOCATION_20260827.parquet"
+      projects: "https://broadbandexpanded.com/files/data/bead/PROJECT_20260827.parquet"
+      subgrantees: "https://broadbandexpanded.com/files/data/bead/SUBGRANTEE_20260827.parquet"
+  files:
+    locations: "LOCATION"         # one row per awarded location: location id, project id, technology code
+    projects: "PROJECT"           # project id -> subgrantee UEI
+    subgrantees: "SUBGRANTEE"     # UEI -> name
+  # Column names differ between compilations; the first candidate found (any case) is used.
+  # `make bead-profile` prints what each file has.
+  columns:
+    state: ["state", "state_or_territory", "state or territory"]
+    location_id: ["location_id", "location id", "bsl_id"]
+    project_id: ["project_id", "project id"]
+    technology: ["technology_code", "technology code", "technology", "tech_code"]
+    uei: ["uei", "unique_entity_identifier", "unique entity identifier (uei)", "unique entity identifier"]
+    name: ["uei_name", "uei name", "subgrantee_name", "name", "entity_name"]
+  # FCC technology codes: 0 other, 10 copper, 40 cable, 50 fiber, 60 GSO satellite, 61 LEO satellite,
+  # 70-72 fixed wireless
+  terrestrial_codes: [0, 10, 40, 50, 70, 71, 72]
+  fiber_codes: [50]
+  leo_codes: [61]
+  spacex_names: ["space exploration", "spacex", "starlink"]
+  amazon_leo_names: ["kuiper", "amazon"]
+  window_closing_min_share: 0.25  # window closing: terrestrial BEAD awards cover at least this share of the
+                                  # area's unserved homes (fiber or fixed wireless coming in the next few years)
+
+validation:
+  # What `make capacity-check` compares the Hold tier with. Starlink publishes no capacity data, so the
+  # comparison is with prices: Hasan, "A National View into Starlink's Evolving Pricing and Affordability",
+  # arXiv 2611.34050 v2 (Dec 11 2026). Prices checked Dec 1-4 2026 at H3 res-6 cells; sample = locations
+  # where Starlink is slated for BEAD awards. "Constrained" = only the Max plan offered, a surcharge, or all
+  # plans above the base price. Outside Alaska surcharges were gone by December, so Max-only is the main signal.
+  bead_spacex_constrained_dec_2026:
+    WA: {locations: 28339, max_only_or_surcharge: 0.753, constrained: 0.788}
+    GA: {locations: 12844, max_only_or_surcharge: 0.406, constrained: 0.722}
