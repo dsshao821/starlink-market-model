@@ -95,7 +95,8 @@ def location_sql(files: list[Path], state: str, require_low_latency: bool) -> st
                    TRY_CAST(max_advertised_download_speed AS DOUBLE) AS down,
                    TRY_CAST(max_advertised_upload_speed AS DOUBLE) AS up,
                    business_residential_code IN ('R', 'X') AS res
-            FROM read_csv([{paths}], all_varchar = true, union_by_name = true, header = true)
+            FROM read_csv([{paths}], all_varchar = true, union_by_name = true, header = true,
+                          quote = '"', escape = '"')  -- sniffing misses quotes that start late in a file
             WHERE state_usps = '{state}'
         )
         SELECT

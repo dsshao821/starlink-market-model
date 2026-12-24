@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import csv
+import re
 import zlib
 from pathlib import Path
 
@@ -178,6 +179,38 @@ def build_world(tmp: Path) -> dict:
     return {"cfg": cfg, "con": con, "stats": stats, "counties": {r["county_fips"]: r for r in rows}}
 
 
+def pre_capacity_dir(tmp: Path) -> Path:
+    """The committed site data as a build from before the capacity model: no Hold tier and no hexes.
+    A copy of committed data that already is such a build comes through unchanged."""
+    import shutil
+
+    from smm import export_site
+    from smm.paths import ROOT
+
+    out = tmp / "pre_capacity"
+    shutil.copytree(ROOT / "site" / "sources", out)
+    (out / "counties" / "hex_capacity.csv").unlink(missing_ok=True)
+    county_csv = out / "counties" / "county_score.csv"
+    with open(county_csv, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    added = {"capacity_modelled", "tier_v1"} | {new for new, _ in export_site.CAPACITY_COLUMNS.values()}
+    tiers: dict[str, int] = {}
+    for r in rows:
+        r["tier"] = r.get("tier_v1") or r["tier"]
+        r["reason"] = re.split(r" (?:Hold|Window closing): ", r["reason"])[0]
+        tiers[r["tier"]] = tiers.get(r["tier"], 0) + 1
+    keep = [c for c in rows[0] if c not in added]
+    export_site.write_csv(county_csv, [{c: r[c] for c in keep} for r in rows], keep)
+    info_csv = out / "meta" / "build_info.csv"
+    with open(info_csv, newline="") as fh:
+        info = next(csv.DictReader(fh))
+    if "hold" in info:   # capacity_info's keys are appended from "hold" on
+        info = dict(list(info.items())[:list(info).index("hold")])
+    info |= {"push": tiers.get("Push", 0), "grow": tiers.get("Grow", 0), "low_priority": tiers.get("Low priority", 0)}
+    export_site.write_csv(info_csv, [info])
+    return out
+
+
 def site_data_dir(tmp: Path) -> Path:
     """The committed site data with the made-up capacity model laid over it, as `make site-data` would write it."""
     import json
@@ -187,7 +220,7 @@ def site_data_dir(tmp: Path) -> Path:
     from smm.paths import ROOT
 
     world = build_world(tmp)
-    src = ROOT / "site" / "sources"
+    src = pre_capacity_dir(tmp)
     out = tmp / "sources"
     shutil.copytree(src, out)
     county_csv = out / "counties" / "county_score.csv"

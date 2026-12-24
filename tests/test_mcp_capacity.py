@@ -1,7 +1,7 @@
 """Weekend 7: what_if, export_territory_list, Hold and hexes in the MCP server.
 
-Two builds: the committed one (no capacity model yet, as before the first real weekend 7 run) and the
-committed county table with the made-up capacity world from tests/capacity_world.py laid over it."""
+Two builds, both from the committed county table with any real capacity model taken off: one as is (as before
+the first real weekend 7 run) and one with the made-up capacity world from tests/capacity_world.py laid over it."""
 import csv
 import io
 
@@ -14,8 +14,8 @@ from smm.mcp_server import build_server, instructions
 
 
 @pytest.fixture(scope="module")
-def old():
-    return Model.load()
+def old(tmp_path_factory):
+    return Model.load(world.pre_capacity_dir(tmp_path_factory.mktemp("old_site")))
 
 
 @pytest.fixture(scope="module")
@@ -23,7 +23,7 @@ def m(tmp_path_factory):
     return Model.load(world.site_data_dir(tmp_path_factory.mktemp("cap_site")))
 
 
-# ---------- the committed build (no capacity model) ----------
+# ---------- a build with no capacity model ----------
 
 def test_what_if_with_nothing_changed_changes_nothing(old):
     r = old.what_if()

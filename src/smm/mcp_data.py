@@ -912,6 +912,7 @@ class Model:
                 {"source": "CelesTrak Starlink orbital elements (shell counts for the latitude factor)",
                  "as_of": i["celestrak_snapshot"], "cadence": "daily snapshot on branch celestrak-snapshots"},
                 {"source": "BEAD final-proposal awards (BroadbandExpanded compilation of state final proposals)",
+                 "as_of": "not recorded in this build",
                  "award_locations": int(float(i["bead_award_locations"])),
                  "found_in_fcc_files": int(float(i["bead_matched_locations"]))},
             ]

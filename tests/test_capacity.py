@@ -105,6 +105,21 @@ def test_locations_read_zip_files_too(tmp_path):
     assert s["residential"] == sum(p[5] + p[6] for p in world.PLACES if p[1] == "GA")
 
 
+def test_locations_read_a_quoted_name_that_first_appears_late_in_a_file(tmp_path):
+    """FCC files quote only names holding a comma, often far past the rows DuckDB samples."""
+    cfg = world.make_config(tmp_path)
+    folder = tmp_path / "late" / "WA"
+    folder.mkdir(parents=True)
+    head = ",".join(locations.REQUIRED)
+    row = "1,{name},{loc},10,100,20,1,R,WA,530000000000000,88283082a1fffff\n"
+    with open(folder / "bdc_53_Copper_fixed_broadband_J26_10dec2026.csv", "w") as fh:
+        fh.write(head + "\n")
+        fh.writelines(row.format(name="Plain", loc=i) for i in range(30_000))
+        fh.write(row.format(name='"Fusion Cloud Services, Inc."', loc=30_000))
+    s = locations.build_state("WA", cfg, root=tmp_path / "late", out_dir=tmp_path)
+    assert s["residential"] == 30_001
+
+
 def test_missing_location_folder_says_where_to_download(tmp_path):
     with pytest.raises(SystemExit, match="data/raw/fcc/README.md"):
         locations.state_files("WA", tmp_path)
