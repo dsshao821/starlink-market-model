@@ -36,7 +36,9 @@ terrestrial 100/20 share a few cells. In Georgia the north is fullest: 82% of th
 sit in hexes over the ceiling, against 36% between 31 and 32 N. That north-south split matches the restricted band
 Hasan (arXiv 2611.34050) found in Starlink's December prices. Against the same paper, 71% of Starlink's BEAD award
 locations in Washington and 51% in Georgia fall in hexes over the ceiling, where Starlink offered only its Max plan
-at 75% and 41%. Both put Washington higher, but that is a comparison of two state totals, not of places. Hold is
+at 75% and 41%. The base rates matter here: hexes over the ceiling hold 62% of all unserved homes in Washington and
+64% in Georgia, so Washington's award locations are more likely than average to be in one, and Georgia's less
+likely. Both put Washington higher, but that is a comparison of two state totals, not of places. Hold is
 very sensitive to the assumed capacity: at 228 subscribers per cell it covers 26 counties, at 57 it covers 86. 140
 counties are window closing: BEAD will bring fiber, cable or fixed wireless to a quarter or more of their unserved
 homes. Tiers now: Push 624, Grow 976, Hold 67, Low priority 1,553.
@@ -222,6 +224,10 @@ and the MCP `what_if` tool and `make capacity-check` show how far Hold moves whe
   definition; `require_low_latency` turns the latency part off). Hexes on a state border count only that state's
   homes.
 - **Demand** per hex = unserved homes x 20% + served homes x 1% (assumed take rates).
+- **City homes count at full weight.** The capacity check counts every unserved home the same, while the score
+  counts urban unserved homes at 0.25 (`score_v1.urban_weight`). The location files carry no urban or rural mark,
+  so the two don't match. A rough estimate using county-level urban shares leaves Washington at 16 Hold counties
+  and moves Georgia from 51 to 47.
 - **Ceiling** per hex = 114 subscribers x latitude factor x area scale. 114 households per cell at 100/20 is the
   Fiber Broadband Association's estimate for the 2024 fleet, from an industry with a reason to lowball it. The
   latitude factor is how many Starlink satellites pass over the hex's latitude relative to 38 N, from the daily
