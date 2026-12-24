@@ -16,6 +16,13 @@ Expected columns are checked in `src/smm/load_fcc.py`; it fails with a clear mes
 
 ## Location files for the capacity model (weekend 7)
 
+**The quick way:** put `FCC_USERNAME` and `FCC_API_TOKEN` in `.env` (your FCC account's email and API token, the
+same values as the GitHub secrets) and run `make fetch-fcc`. It asks the FCC's public data API for the files of the
+release in `fcc.as_of` and saves one ZIP per state and technology here. `uv run --env-file .env python -m
+smm.fetch_raw fcc --list` lists them without downloading. Running it again only fetches what's missing.
+
+**By hand,** if the API won't cooperate:
+
 The capacity model needs the location-level files for each state in `capacity.states` (Washington and Georgia).
 On the same Data Download page, with the same "As of" date as the files above (`fcc.as_of` in
 `config/weights.yaml`; `make fcc-locations` stops if they differ), open **Fixed Broadband**, pick the state and

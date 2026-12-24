@@ -145,7 +145,14 @@ bead:
   # Weekend 7: BEAD awards for the capacity states. There is no national file: each state publishes its
   # final proposal. BroadbandExpanded (ACLP at New York Law School) compiles them in NTIA's final-proposal
   # format: https://broadbandexpanded.com/funding/beadfinalproposaldata (attribute it and link back).
-  # Download LOCATION, PROJECT and SUBGRANTEE (parquet or CSV) into data/raw/bead/. See data/raw/bead/README.md.
+  # Download LOCATION, PROJECT and SUBGRANTEE (parquet or CSV) into data/raw/bead/ (`make fetch-bead` does it).
+  # See data/raw/bead/README.md.
+  download:
+    version: "2026-08-27"         # BroadbandExpanded's version; a newer one has new file names on its page
+    files:
+      locations: "https://broadbandexpanded.com/files/data/bead/LOCATION_20260827.parquet"
+      projects: "https://broadbandexpanded.com/files/data/bead/PROJECT_20260827.parquet"
+      subgrantees: "https://broadbandexpanded.com/files/data/bead/SUBGRANTEE_20260827.parquet"
   files:
     locations: "LOCATION"         # one row per awarded location: location id, project id, technology code
     projects: "PROJECT"           # project id -> subgrantee UEI

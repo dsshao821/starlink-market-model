@@ -64,10 +64,12 @@ make freshness                # is the committed build on the newest FCC, ACS an
 make rebuild                  # after a new release: every step above from acs to eval, plus the badge
 ```
 
-Weekend 7 adds the capacity model for Washington and Georgia. It needs two hand downloads, the FCC location files
-(`data/raw/fcc/README.md`) and the BEAD award files (`data/raw/bead/README.md`):
+Weekend 7 adds the capacity model for Washington and Georgia. It needs the FCC location files and the BEAD award
+files, which `make fetch-raw` downloads (the FCC part needs `FCC_USERNAME` and `FCC_API_TOKEN` in `.env`, the same
+values as the GitHub secrets; `data/raw/fcc/README.md` and `data/raw/bead/README.md` have the by-hand way):
 
 ```bash
+make fetch-raw                # FCC location files for WA and GA, every fixed technology, and the BEAD award files
 make fcc-locations            # FCC location files -> one row per home, per state
 make bead-profile             # check the BEAD files' columns, then
 make bead                     # BEAD awards in WA and GA

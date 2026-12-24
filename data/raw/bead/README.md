@@ -6,8 +6,9 @@ Law School) compiles for every state:
 
 https://broadbandexpanded.com/funding/beadfinalproposaldata
 
-Download its **LOCATION**, **PROJECT** and **SUBGRANTEE** files (parquet, or the CSVs from its ZIP) into this
-folder, named `LOCATION.parquet` (or `.csv`) and so on. They are git-ignored. Then:
+`make fetch-bead` downloads its **LOCATION**, **PROJECT** and **SUBGRANTEE** parquet files (version of August 27,
+2026; the URLs are in `config/weights.yaml`, `bead.download`) into this folder as `LOCATION.parquet` and so on. By
+hand: save them from that page under those names (the CSVs from its ZIP work too). They are git-ignored. Then:
 
 ```bash
 make bead-profile   # prints each file's columns and the awards per state, technology and awardee
