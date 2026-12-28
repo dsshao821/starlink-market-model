@@ -31,12 +31,12 @@
 			<dd>Strong fit and one of the larger markets.</dd>
 			<dt><span class="swatch" style="background: {TIER_COLORS['Grow']}"></span>Grow</dt>
 			<dd>Good fit, but a smaller or middling market.</dd>
+			<dt><span class="swatch" style="background: {TIER_COLORS['Hold']}"></span>Hold</dt>
+			<dd>Strong demand, but the network there is likely full. Washington and Georgia only, on assumed capacity.</dd>
 			<dt><span class="swatch" style="background: {TIER_COLORS['Low priority']}"></span>Low priority</dt>
 			<dd>Already well served, weak fit, or median income under $40,000.</dd>
 			<dt><span class="swatch" style="background: {TIER_COLORS['Insufficient data']}"></span>Not scored</dt>
 			<dd>Too little data.</dd>
-			<dt>Hold (later)</dt>
-			<dd>Strong demand in a likely congested area. Needs the capacity model.</dd>
 		</dl>
 		<a href="{base}/methodology">How the score works</a>
 	</details>

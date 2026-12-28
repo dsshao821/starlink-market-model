@@ -1,12 +1,15 @@
 """MCP server for the Starlink market model (weekend 4).
 
-Read-only. Four tools over the county scores the site uses, plus two resources:
+Read-only. Seven tools over the county scores the site uses, plus two resources:
 
 - top_markets(state, tier, n, conversion_target)   ranked counties with score and a one-line reason
 - explain_area(area)             each input, its percentile and how it moved the score
 - compare_areas(areas)           2 to 5 counties side by side
 - competitor_view(area)          100/20 by technology, providers by name, competitive pressure and
                                  the conversion-target flag (weekend 5)
+- what_if(weights, ceiling, take rates, state, n)  re-rank under other weights and capacity assumptions,
+                                 and list the counties that change tier (weekend 7)
+- export_territory_list(state or region, tier, level)  a CSV shaped like a CRM territory import (weekend 7)
 - data_freshness()               as-of dates, row counts and the last release check per source
 - smm://methodology, smm://data-dictionary
 
@@ -30,24 +33,31 @@ Broadband Map, Census ACS, Ookla open data). It is not affiliated with SpaceX or
 
 It scores US counties (v1). Score = market size (households without terrestrial 100/20 Mbps, urban
 ones discounted) x fit (geometric mean of {inputs} percentiles).
-Tiers are Push, Grow and Low priority. There is no Hold tier yet: it needs the capacity model,
-which is a later milestone. {competition}
+{tiers} {competition}
 
 Answer from the tools, and say the numbers come from this model, not from Starlink. Use
-explain_area for "why", compare_areas for "X vs Y", {competitor_tool}and data_freshness before saying
-how current the data is. Read smm://methodology to explain how a number is made.
+explain_area for "why", compare_areas for "X vs Y", {competitor_tool}what_if for "what if the
+weights (or the capacity assumptions) were different", export_territory_list for a territory list or CSV,
+and data_freshness before saying how current the data is. Read smm://methodology to explain how a number is made.
 """
+TIERS_V1 = ("Tiers are Push, Grow and Low priority. There is no Hold tier in this build: it needs the capacity "
+            "model.")
+TIERS_HOLD = ("Tiers are Push, Grow, Hold and Low priority. Hold (only in {states}) means a Push or Grow county "
+              "where most homes without good internet sit in H3 hexes whose assumed Starlink demand is over an "
+              "assumed cell capacity. Those capacity numbers are assumptions, not Starlink data: say so, and use "
+              "what_if to show how Hold moves when they change. explain_area also takes an H3 hex id there.")
 
 
 def instructions(m: Model) -> str:
+    tiers = TIERS_HOLD.format(states=" and ".join(m.capacity_states)) if m.has_capacity else TIERS_V1
     if m.has_competition:
-        return INSTRUCTIONS.format(
+        return INSTRUCTIONS.format(tiers=tiers,
             inputs="need, ability to pay, headroom and competition",
             competition=("Competition is low competitive pressure: few cable, fiber or fixed wireless 100/20 "
                          "options per home. A separate conversion-target flag (not in the score) marks counties "
                          "where many homes had high-orbit satellite before Starlink and few can get cable or fiber."),
             competitor_tool="competitor_view for who else sells there and the conversion-target flag, ")
-    return INSTRUCTIONS.format(inputs="need, ability to pay and headroom",
+    return INSTRUCTIONS.format(tiers=tiers, inputs="need, ability to pay and headroom",
                                competition="Competition is not in this build's score.", competitor_tool="")
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -72,7 +82,7 @@ def build_server(model: Model | None = None) -> MCPServer:
     @friendly
     def top_markets(
         state: Annotated[str | None, Field(description="2-letter code (TX) or state name (Texas). Omit for the whole US.")] = None,
-        tier: Annotated[str | None, Field(description="Push, Grow or Low priority. Omit for all tiers.")] = None,
+        tier: Annotated[str | None, Field(description="Push, Grow, Hold or Low priority. Omit for all tiers.")] = None,
         # The 1 to 50 limit is in the schema for clients, but checked in mcp_data so the error is plain English.
         n: Annotated[int, Field(description="How many counties to return, 1 to 50.",
                                 json_schema_extra={"minimum": 1, "maximum": 50})] = 10,
@@ -88,10 +98,13 @@ def build_server(model: Model | None = None) -> MCPServer:
     @server.tool(annotations=READ_ONLY)
     @friendly
     def explain_area(
-        area: Annotated[str, Field(description="County FIPS code (06037) or name (Kern County, CA).")],
+        area: Annotated[str, Field(description="County FIPS code (06037), name (Kern County, CA), or an H3 hex id "
+                                               "(8528d2dbfffffff) in a state with the capacity model.")],
     ) -> dict[str, Any]:
         """Why a county scores and tiers the way it does: each input with its raw value, percentile,
-        weight and how much it raised or lowered fit, the market size, and the tier rule it met."""
+        weight and how much it raised or lowered fit, the market size, the tier rule it met, and, in the
+        capacity states, the capacity check (hexes over the assumed ceiling, BEAD awards, window closing).
+        Given an H3 hex id, the hex's homes, assumed demand and ceiling, and its priority."""
         return m.explain_area(area)
 
     @server.tool(annotations=READ_ONLY)
@@ -113,6 +126,45 @@ def build_server(model: Model | None = None) -> MCPServer:
         the wireless carriers, satellite ones), and whether it is a conversion target (many homes on
         high-orbit satellite before Starlink, little cable or fiber), with the reason."""
         return m.competitor_view(area)
+
+    @server.tool(annotations=READ_ONLY)
+    @friendly
+    def what_if(
+        weights: Annotated[dict[str, float] | None, Field(
+            description="New weights for any of need, ability_to_pay, headroom, competition (relative; the rest keep "
+                        "this build's). Example: {\"need\": 0.9}.")] = None,
+        ceiling_subscribers_per_cell: Annotated[float | None, Field(
+            description="Assumed subscribers one H3 res-5 cell can serve at 100/20, at the reference latitude.")] = None,
+        take_rate_unserved: Annotated[float | None, Field(
+            description="Assumed share (0 to 1) of homes without terrestrial 100/20 that take Starlink.")] = None,
+        take_rate_served: Annotated[float | None, Field(
+            description="Assumed share (0 to 1) of homes with terrestrial 100/20 that take Starlink anyway.")] = None,
+        hold_min_share: Annotated[float | None, Field(
+            description="Share (0 to 1) of a Push or Grow county's unserved homes in hexes over the ceiling that "
+                        "makes it Hold.")] = None,
+        state: Annotated[str | None, Field(description="Limit the counts and lists to one state. Omit for the US.")] = None,
+        n: Annotated[int, Field(description="How many counties to list, 1 to 50.",
+                                json_schema_extra={"minimum": 1, "maximum": 50})] = 10,
+    ) -> dict[str, Any]:
+        """Re-rank the counties under other weights or capacity assumptions: tier counts before and after,
+        the counties that change tier, and the new top counties with their old ranks. The capacity numbers
+        (cell ceiling, take rates) are assumptions, not Starlink data, which is what this tool is for."""
+        return m.what_if(weights, ceiling_subscribers_per_cell, take_rate_unserved, take_rate_served,
+                         hold_min_share, state, n)
+
+    @server.tool(annotations=READ_ONLY)
+    @friendly
+    def export_territory_list(
+        state: Annotated[str | None, Field(description="2-letter code or name. Give this or region.")] = None,
+        region: Annotated[str | None, Field(description="Census region (Northeast, Midwest, South, West) or "
+                                                        "division (Pacific, Mountain, ...). Give this or state.")] = None,
+        tier: Annotated[str | None, Field(description="Push, Grow, Hold or Low priority. Omit for all.")] = None,
+        level: Annotated[str, Field(description="county, or hex for H3 hexes in the capacity states.")] = "county",
+    ) -> dict[str, Any]:
+        """A territory list shaped like a CRM import, as CSV text: territory id and name, priority (tier),
+        national rank, score, addressable households, flags (conversion target, window closing) and a
+        one-line rationale. Up to 500 rows; narrow by tier or state for more."""
+        return m.export_territory_list(state, region, tier, level)
 
     @server.tool(annotations=READ_ONLY)
     @friendly

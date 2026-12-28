@@ -30,9 +30,22 @@ Each input becomes a percentile rank across counties, from 0 (lowest) to 1 (high
 - **Push:** score in the top quarter and fit in the top half, so a big market can't carry a weak fit.
 - **Grow:** score in the top half with fit out of the bottom quarter, or fit in the top quarter at any size (a good fit in a smaller market).
 - **Low priority:** everything else.
-- **Hold:** strong demand in an area that is likely congested. This needs the capacity model, which comes later, so no county is Hold yet.
+- **Hold** (only in <Value data={info} column=capacity_states />): a county that would be Push or Grow, but where at least <Value data={info} column=hold_min_share fmt=pct0 /> of its homes without terrestrial 100/20 are in hexes over the assumed cell capacity. See the capacity check below.
 
 Score tracks market size closely. That is why a big metro with good service but many unserved households in total, such as Los Angeles, can still rank high, and why Grow also needs fit.
+
+## Capacity check (Washington and Georgia)
+
+Starlink is offered almost everywhere, but a satellite beam can only serve so many homes. Starlink publishes no cell capacity, so this check is a scenario built on stated assumptions, not a measurement.
+
+- **Hexes.** Every home in the FCC's location-level files is placed in an H3 hexagon of about 253 km² (resolution <Value data={info} column=h3_resolution />), roughly the size of a Starlink cell. A home is unserved when no terrestrial provider offers it 100/20 Mbps with low latency.
+- **Demand** in a hex is the unserved homes × <Value data={info} column=take_rate_unserved fmt=pct0 /> plus the served homes × <Value data={info} column=take_rate_served fmt=pct0 /> (assumed take rates).
+- **Capacity** in a hex is <Value data={info} column=ceiling_subscribers_per_cell /> subscribers (a 2024 estimate by the Fiber Broadband Association, an industry with a reason to lowball it), scaled by how many Starlink satellites pass over that latitude compared with <Value data={info} column=ceiling_reference_latitude />° N. The satellite counts come from CelesTrak (snapshot <Value data={info} column=celestrak_snapshot />): satellites linger near the latitude of their orbit's tilt, so more pass over Washington than over Georgia.
+- **Window closing** is a flag, not part of the score: BEAD grants will bring fiber, cable or fixed wireless to at least <Value data={info} column=window_closing_min_share fmt=pct0 /> of a county's unserved homes in the next few years. This build has <Value data={info} column=window_closing /> of them. BEAD awards come from BroadbandExpanded's compilation of state final proposals.
+
+Change the capacity or the take rates and the Hold counties change a lot: doubling the capacity takes Hold from 67 counties to 26. Ask the MCP server's `what_if` tool to try other numbers.
+
+As a check, Starlink's own December 2026 prices (Hasan, arXiv 2611.34050) offered only its pricier Max plan at 75% of its BEAD grant locations in Washington and 41% in Georgia. In this model, 71% of those Washington locations and 51% of the Georgia ones sit in hexes over the assumed capacity. Both put Washington higher, but the paper shares state totals only, so this can't show that the model picks the same places.
 
 ## Competitors and conversion targets
 
@@ -46,7 +59,8 @@ A **conversion target** is a county where many households were on satellite inte
 - **Self-reported availability.** The FCC map is built from what providers file, and some filings look off. Three counties (Beaver and Westmoreland in Pennsylvania, Cecil in Maryland) show about 1% Starlink coverage while their neighbours show about 99.9%. They are left as reported.
 - **Speed tests.** Ookla measures all fixed internet in a tile, not Starlink, and tests cluster where people test. That is why it is only 30% of need.
 - **Connecticut.** The ACS now reports Connecticut as 9 planning regions while the FCC uses the 8 old counties. Towns are rolled up to the old counties, so median income there is a household-weighted average of town medians.
-- **Providers at any speed.** The provider counts include providers that sell slower service. Which provider offers 100/20 with which technology needs the FCC's location-level files, which the capacity model brings in for a few states.
+- **Providers at any speed.** The provider counts include providers that sell slower service. Which provider offers 100/20 with which technology needs the FCC's location-level files, which so far are read only for the capacity check.
+- **Capacity is assumed.** Hold rests on an assumed cell capacity and take rates, and only Washington and Georgia are modelled. Hexes on a state border count only that state's homes.
 - **Counties that changed.** Chugach and Copper River in Alaska were split off in 2019, so the 2015-2019 survey has no row for them and their conversion flag is unknown.
 - **Territories.** American Samoa, Guam, the Northern Mariana Islands and the US Virgin Islands have no ACS county data and are left out.
 
@@ -58,6 +72,9 @@ A **conversion target** is a county where many households were on satellite inte
 | [Census ACS 5-year](https://www.census.gov/programs-surveys/acs) | households, income, internet subscriptions | <Value data={info} column=acs_vintage /> | public domain |
 | [Census ACS 5-year](https://www.census.gov/programs-surveys/acs), before Starlink | satellite subscriptions for the conversion flag | <Value data={info} column=pre_starlink_acs /> | public domain |
 | [Ookla open data](https://registry.opendata.aws/speedtest-global-performance/) | median fixed download per county | <Value data={info} column=ookla_quarter /> | CC BY-NC-SA 4.0 |
+| FCC location-level availability files | homes with and without terrestrial 100/20 per hex (WA and GA) | <Value data={info} column=fcc_as_of /> | US government, public |
+| [BroadbandExpanded BEAD final proposal data](https://broadbandexpanded.com/funding/beadfinalproposaldata) | BEAD awards (window closing) | Aug 27, 2026 version | free with attribution |
+| [CelesTrak](https://celestrak.org) | Starlink satellites by orbital shell | <Value data={info} column=celestrak_snapshot /> | free; usage policy |
 | [Census cartographic boundaries](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html) | county outlines | 2021 | public domain |
 
 This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.

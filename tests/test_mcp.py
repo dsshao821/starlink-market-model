@@ -5,7 +5,7 @@ import math
 import anyio
 import pytest
 
-from smm.mcp_data import COMPETITOR_DICTIONARY, DATA_DICTIONARY, AreaError, Model
+from smm.mcp_data import CAPACITY_DICTIONARY, COMPETITOR_DICTIONARY, DATA_DICTIONARY, AreaError, Model
 from smm.mcp_eval import get
 from smm.mcp_server import build_server
 
@@ -72,8 +72,11 @@ def test_top_markets_filters_and_order(m):
 
 
 def test_top_markets_edges(m):
-    assert m.top_markets(tier="hold")["counties"] == []
-    assert "capacity model" in m.top_markets(tier="Hold")["note"]
+    hold = m.top_markets(tier="hold", n=50)
+    if m.has_capacity:
+        assert hold["counties"] and {c["state"] for c in hold["counties"]} <= set(m.capacity_states)
+    else:
+        assert hold["counties"] == [] and "capacity model" in hold["note"]
     with pytest.raises(AreaError, match="Unknown tier"):
         m.top_markets(tier="Hot")
     with pytest.raises(AreaError, match="between 1 and 50"):
@@ -125,10 +128,10 @@ def test_resources(m):
     from smm.mcp_data import DATA_DIR
     with open(DATA_DIR / "counties" / "county_score.csv") as fh:
         header = next(csv.reader(fh))
-    assert set(header) <= set(DATA_DICTIONARY) | set(COMPETITOR_DICTIONARY)
+    assert set(header) <= set(DATA_DICTIONARY) | set(COMPETITOR_DICTIONARY) | set(CAPACITY_DICTIONARY)
 
 
-def test_server_lists_five_read_only_tools_and_two_resources(m):
+def test_server_lists_seven_read_only_tools_and_two_resources(m):
     server = build_server(m)
 
     async def go():
@@ -138,7 +141,7 @@ def test_server_lists_five_read_only_tools_and_two_resources(m):
 
     tools, resources = anyio.run(go)
     assert sorted(t.name for t in tools) == ["compare_areas", "competitor_view", "data_freshness", "explain_area",
-                                             "top_markets"]
+                                             "export_territory_list", "top_markets", "what_if"]
     assert all(t.annotations.read_only_hint for t in tools)
     assert sorted(str(r.uri) for r in resources) == ["smm://data-dictionary", "smm://methodology"]
 
@@ -170,8 +173,9 @@ def test_tiers_rederive_from_the_exported_rules(m):
     t, floor = m.tier_rules(), float(m.info["income_floor"])
     # percentiles are rounded to 3 decimals, so a county sitting on a cutoff may differ; those carry a note
     near = " AND ".join(f"abs({col} - {v}) >= 0.0005 + 1e-9" for col in ("score_pct", "fit_pct") for v in t.values())
+    v1 = "tier_v1" if m.has_capacity else "tier"      # Hold is laid over the v1 tier afterwards
     bad = m.con.execute(f"""
-        SELECT count(*) FROM county WHERE score_rank IS NOT NULL AND ({near}) AND tier <> CASE
+        SELECT count(*) FROM county WHERE score_rank IS NOT NULL AND ({near}) AND {v1} <> CASE
           WHEN median_hh_income < {floor} THEN 'Low priority'
           WHEN score_pct >= {t['push_min_score_pct']} AND fit_pct >= {t['push_min_fit_pct']} THEN 'Push'
           WHEN score_pct >= {t['grow_min_score_pct']} AND fit_pct >= {t['grow_min_fit_pct']} THEN 'Grow'
