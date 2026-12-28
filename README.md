@@ -18,7 +18,7 @@ one that moves counties between tiers.
 The strongest demand is often where the network is likely full. **Washington has 9 of the 25 highest-scoring
 counties in the country, and all 9 land in Hold.** In the two states with a capacity check, 79% (Washington) and 88%
 (Georgia) of the unserved homes in counties that would otherwise be Push or Grow are in Hold counties. Starlink's own
-December 2026 prices point the same way: it offered only its Max plan, or charged extra, at 75% of its BEAD grant
+December 2026 prices point the same way: it offered only its Max plan at 75% of its BEAD grant
 locations in Washington and 41% in Georgia. California holds 4 of the top 5 and isn't capacity-checked yet.
 
 The ranking is robust: moving any weight or capacity assumption 20% either way keeps at least 24 of the top 25. The

@@ -90,7 +90,7 @@ But strong demand isn't the same as a good place to sell. In the two states wher
     <Column id=hold_share_of_demand title="Share of their unserved homes in Hold counties" fmt=pct0 />
 </DataTable>
 
-In the December 2026 build, five of Washington's top nine stay Hold even at double the assumed capacity. That fits Starlink's own December prices, which offered only the pricier Max plan, or charged extra, at 75% of its BEAD grant locations in Washington and 41% in Georgia (Hasan, arXiv 2611.34050), though the paper only allows a comparison of state totals. The sales answer in Washington is the hexes that aren't full, which the territory export lists. California has <Value data={top25} column=ca_top5 /> of the top five and isn't capacity-checked yet, so it is the next state to model.
+In the December 2026 build, five of Washington's top nine stay Hold even at double the assumed capacity. That fits Starlink's own December prices, which offered only the pricier Max plan at 75% of its BEAD grant locations in Washington and 41% in Georgia (Hasan, arXiv 2611.34050), though the paper only allows a comparison of state totals. The sales answer in Washington is the hexes that aren't full, which the territory export lists. California has <Value data={top25} column=ca_top5 /> of the top five and isn't capacity-checked yet, so it is the next state to model.
 
 ## How the score works
 
