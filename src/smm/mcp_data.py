@@ -206,6 +206,7 @@ class Model:
     has_competition: bool = False   # the build has the weekend 5 columns
     has_providers: bool = False     # and the providers file
     has_capacity: bool = False      # the build has the weekend 7 capacity model (Hold tier and hexes)
+    sensitivity: list | None = None  # weekend 8: rows of meta/sensitivity.csv, for the methodology resource
 
     # ---------- loading ----------
 
@@ -243,7 +244,12 @@ class Model:
             con.execute(
                 "CREATE TABLE hex_parts AS SELECT * FROM read_csv(?, header = true, "
                 "types = {'h3': 'VARCHAR', 'county_fips': 'VARCHAR', 'state': 'VARCHAR'})", [str(hex_csv)])
-        return cls(con, info, config(), names, has_comp, has_prov, has_cap)
+        sens_csv = data_dir / "meta" / "sensitivity.csv"
+        sens = None
+        if sens_csv.exists():
+            with open(sens_csv, newline="") as fh:
+                sens = list(csv.DictReader(fh))
+        return cls(con, info, config(), names, has_comp, has_prov, has_cap, sens)
 
     # ---------- helpers ----------
 
@@ -548,15 +554,26 @@ class Model:
                             f"or division ({', '.join(DIVISIONS)}).")
         return "US", None
 
-    def _recompute(self, weights: dict, p: hold.Params | None) -> dict[str, dict]:
+    def _recompute(self, weights: dict, p: hold.Params | None,
+                   urban_weight: float | None = None) -> dict[str, dict]:
         """Every scored county's score, rank and tier under these weights (and capacity assumptions),
-        from the published percentiles: the same formulas as sql/score_v1.sql and smm.hold."""
+        from the published percentiles: the same formulas as sql/score_v1.sql and smm.hold.
+
+        urban_weight (weekend 8, for smm.sensitivity) rescales each county's market size as if urban unserved
+        homes counted at that weight instead of the build's, using the county's rural share of unserved homes."""
         floor, t = float(self.info["rank_floor"]), self.tier_rules()
         total = sum(weights.values())
         terms = " + ".join(f"{float(weights[k])!r} * ln(greatest({pcol}, {floor!r}))"
                            for k, pcol, _, _ in self.inputs)
+        market = "market_hh"
+        if urban_weight is not None and float(urban_weight) != float(self.info["urban_weight"]):
+            uw, uw0 = float(urban_weight), float(self.info["urban_weight"])
+            if not 0 <= uw <= 1:
+                raise AreaError("The urban weight must be between 0 and 1.")
+            market = (f"market_hh * coalesce((rural_share_unserved + {uw!r} * (1 - rural_share_unserved))"
+                      f" / nullif(rural_share_unserved + {uw0!r} * (1 - rural_share_unserved), 0), 1)")
         rows = self._rows(f"""
-            WITH f AS (SELECT county_fips, county_name, state, market_hh, median_hh_income,
+            WITH f AS (SELECT county_fips, county_name, state, {market} AS market_hh, median_hh_income,
                               exp(({terms}) / {float(total)!r}) AS fit
                        FROM county WHERE score_rank IS NOT NULL),
             s AS (SELECT *, market_hh * fit AS score, percent_rank() OVER (ORDER BY fit) AS fit_pct,
@@ -929,18 +946,48 @@ class Model:
         text = re.sub(r"\A---.*?---\s*", "# Methodology\n\n", text, flags=re.S)
         text = re.sub(r"```sql.*?```\s*", "", text, flags=re.S)
 
+        sources = {"info": self.info, "robust": self._robustness()}
+
         def value(m: re.Match) -> str:
-            col, fmt = m.group(1), m.group(2)
-            v = self.info.get(col, "?")
+            data, col, fmt = m.group(1), m.group(2), m.group(3)
+            v = sources.get(data, {}).get(col)
+            if v is None or v == "":
+                return "?"
             if fmt == "usd0":
                 return f"${float(v):,.0f}"
-            if fmt == "pct0":
-                return f"{float(v):.0%}"
+            if fmt in ("pct0", "pct1"):
+                return f"{float(v):.{fmt[-1]}%}"
             return str(v)
 
-        text = re.sub(r"<Value data=\{info\} column=(\w+)(?: fmt=(\w+))? */>", value, text)
+        text = re.sub(r"<Value data=\{(\w+)\} column=(\w+)(?: fmt=(\w+))? */>", value, text)
+        text = re.sub(r"<DataTable data=\{sensitivity\}.*?</DataTable>", self._sensitivity_table(), text, flags=re.S)
         return text.strip() + f"\n\nBuild: {self.info['built_on']}, ACS {self.info['acs_vintage']}, " \
                               f"Ookla {self.info['ookla_quarter']}.\n"
+
+    def _robustness(self) -> dict:
+        """The summary the methodology page computes from meta.sensitivity (weekend 8)."""
+        rows = self.sensitivity or []
+        single = [r for r in rows if r["group"] != "All at once"]
+        joint = [r for r in rows if r["group"] == "All at once"]
+        weights = [r for r in rows if r["group"] in ("Fit weight", "Market size")]
+        capacity = [r for r in rows if r["group"] == "Capacity assumption"]
+        return {
+            "single_min_kept": min((int(r["top_kept"]) for r in single), default=None),
+            "joint_min_kept": max((int(r["top_kept_min"]) for r in joint), default=None),
+            "max_tier_change_share": max((float(r["tier_change_share"]) for r in weights), default=None),
+            "hold_min": min((int(r["hold"]) for r in capacity), default=None),
+            "hold_max": max((int(r["hold"]) for r in capacity), default=None),
+        }
+
+    def _sensitivity_table(self) -> str:
+        if not self.sensitivity:
+            return "(The sensitivity table isn't in this build: run `make sensitivity`.)"
+        out = ["| Input | Change | New value | Top 25 kept | Dropped out | Counties changing tier | Push | Grow | Hold |",
+               "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+        for r in self.sensitivity:
+            out.append(f"| {r['input']} | {r['change']} | {r['scenario_value']} | {r['top_kept']} | "
+                       f"{r['top_dropped'] or '-'} | {r['tier_changes']} | {r['push']} | {r['grow']} | {r['hold']} |")
+        return "\n".join(out)
 
     def data_dictionary(self) -> str:
         lines = ["# Data dictionary", "",

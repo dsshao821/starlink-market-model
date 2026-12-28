@@ -2,46 +2,34 @@
 
 [![data freshness](docs/freshness.svg)](docs/freshness.json)
 
-**Where should Starlink sell next, and where should it hold back?** A public, reproducible model that scores US counties (and later Starlink-cell-sized hexes) on unmet demand, ability to pay, competition and likely network capacity.
+**Where should Starlink sell next, and where should it hold back?** A public, reproducible model that scores US counties (and, in Washington and Georgia, Starlink-cell-sized hexes) on unmet demand, ability to pay, competition and likely network capacity.
 
 > Unofficial personal project. Not affiliated with or endorsed by SpaceX or Starlink.
 > This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.
 
 ## Takeaway
 
-Where Starlink is available can't tell you where to sell it, because the FCC's broadband map lists it almost everywhere. In at least 9 of 10 US counties, Starlink's listed residential coverage rounds to 100%. Only 3 of 3,232 counties fall below 70%, at about 1% each, and why is still unconfirmed (see Known data issues). So coverage stays out of the score. The v1 model ranks counties on what does vary: unmet demand, ability to pay and headroom (how little satellite service is already in use). Competition joined the score in milestone 5, and network capacity comes in milestone 7.
+Starlink's coverage can't tell you where to sell it: the FCC's broadband map lists it almost everywhere. What varies
+is unmet demand, ability to pay, existing satellite use, competition and network capacity. On those, **624 counties
+in 47 states are Push**, with 2.2 million households that have no terrestrial 100/20 Mbps option, led by Los
+Angeles, Matanuska-Susitna (Alaska), Riverside, San Bernardino and San Diego. Among competitors, fixed wireless is the
+one that moves counties between tiers.
 
-**Weekend 2 (v1 score).** Ranking by unserved households alone let big, well-served metros lead: at full weight, 18 of the top 25 counties were already at least 94% served by terrestrial 100/20, and Los Angeles ranked first. Its gap appears to be mostly scattered urban addresses, not a lack of options. So urban unserved households now count at 0.25 of a rural one. At that weight, 9 of the top 25 are 94%+ served. Los Angeles still ranks first (score 15,551, ahead of Matanuska-Susitna at 11,555), because its gap is so large. The weight was not tuned to move it. `make sanity` prints how the ranking moves with the weight:
+The strongest demand is often where the network is likely full. **Washington has 9 of the 25 highest-scoring
+counties in the country, and all 9 land in Hold.** In the two states with a capacity check, 79% (Washington) and 88%
+(Georgia) of the unserved homes in counties that would otherwise be Push or Grow are in Hold counties. Starlink's own
+December 2026 prices point the same way: it offered only its Max plan, or charged extra, at 75% of its BEAD grant
+locations in Washington and 41% in Georgia. California holds 4 of the top 5 and isn't capacity-checked yet.
 
-| Urban weight | Los Angeles rank | Top-25 counties 94%+ served |
-| --- | --- | --- |
-| 0.1 | 3 | 8 |
-| 0.25 (default) | 1 | 9 |
-| 0.5 | 1 | 15 |
-| 1.0 (no discount) | 1 | 18 |
+The ranking is robust: moving any weight or capacity assumption 20% either way keeps at least 24 of the top 25. The
+Hold tier is not: it rests on an assumed cell capacity, and halving or doubling that assumption moves it from 86
+counties to 26. [The write-up](https://dsshao821.github.io/starlink-market-model/write-up) has the full story.
 
-v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits for the capacity model (milestone 7).
+**Live site:** https://dsshao821.github.io/starlink-market-model/
 
-**Weekend 4 (MCP server).** The model can now be asked questions in plain English through a read-only MCP server, and every answer comes from fixed queries over the same committed files the site uses. Testing it against real questions found a quiet failure that unit tests on clean inputs missed: six independent cities (Baltimore, Richmond, St. Louis, Fairfax, Franklin and Roanoke) share a name with a county, and asking for just "Baltimore, MD" returned the county without saying a city existed. The server now asks which one is meant. The lesson is to check the model's answers against questions a person would actually ask, which is why 17 of them now run in CI on every pull request. The explanations also read their tier cutoffs from the build, so the text can't drift from the data if a threshold changes.
+![Map of US counties by tier: Push, Grow, Hold (Washington and Georgia only) and Low priority](docs/tier-map.svg)
 
-**Weekend 5 (competitor layer).** Competition is now a fourth fit input: fewer cable, fiber and fixed wireless 100/20 options per home scores higher. It moved about 300 counties (about 10%) between tiers, almost all to a neighbouring tier, and left 23 of the top 25 in place, with Los Angeles still first. Fixed wireless drives most of it. Counties that dropped a tier have fixed wireless 100/20 for a median of 67 to 82% of homes, and counties that rose a tier for 22 to 28%. Competition and need are related (correlation 0.65 between their percentiles) but not the same. Tiers now: Push 657, Grow 1,010, Low priority 1,553.
-
-A separate flag marks 165 counties as conversion targets: their satellite share in 2015-2019, before Starlink sold to consumers, was in the top quarter, and fewer than half of homes can get cable or fiber at 100/20. In 114 of them the satellite share has grown less than 30% since then, or fallen, so much of that satellite base may still be Viasat or HughesNet (the survey can't tell which satellite). Okanogan County, WA is the other kind: its satellite share went from 13.7% to 25.3%, which is likely Starlink already selling there, and that high share is what keeps it Low priority on headroom.
-
-**Weekend 7 (capacity model, Washington and Georgia).** With the assumed cell capacity (114 subscribers per
-res-5 hex, scaled by latitude) and take rates (20% of unserved homes, 1% of served), 67 counties move from Push or
-Grow to **Hold**: 16 of Washington's 32 and 51 of Georgia's 63. In Washington they are the Puget Sound and I-5
-counties (Clark, Pierce, Snohomish, King, Kitsap and others) plus Spokane, where tens of thousands of homes without
-terrestrial 100/20 share a few cells. In Georgia the north is fullest: 82% of the unserved homes between 34 and 35 N
-sit in hexes over the ceiling, against 36% between 31 and 32 N. That north-south split matches the restricted band
-Hasan (arXiv 2611.34050) found in Starlink's December prices. Against the same paper, 71% of Starlink's BEAD award
-locations in Washington and 51% in Georgia fall in hexes over the ceiling, where Starlink offered only its Max plan
-at 75% and 41%. The base rates matter here: hexes over the ceiling hold 62% of all unserved homes in Washington and
-64% in Georgia, so Washington's award locations are more likely than average to be in one, and Georgia's less
-likely. Both put Washington higher, but that is a comparison of two state totals, not of places. Hold is
-very sensitive to the assumed capacity: at 228 subscribers per cell it covers 26 counties, at 57 it covers 86. 140
-counties are window closing: BEAD will bring fiber, cable or fixed wireless to a quarter or more of their unserved
-homes. Tiers now: Push 624, Grow 976, Hold 67, Low priority 1,553.
+<sub>`make tier-map` draws this from the committed build with the site's colours.</sub>
 
 ## Status
 
@@ -54,7 +42,7 @@ homes. Tiers now: Push 624, Grow 976, Hold 67, Low priority 1,553.
 | 5. Competitor layer | done |
 | 6. Automation | done |
 | 7. Capacity model (WA and GA) | done |
-| 8. Polish | not started |
+| 8. Polish (sensitivity, write-up, README) | done |
 
 ## Quick start
 
@@ -75,6 +63,8 @@ make score                    # v1 score and tiers -> data/processed/county_scor
 make sanity                   # hard checks, then top 25, bottom 25 and counties you know
 make test
 make eval                     # ask the MCP server the questions in evals/mcp_eval.yaml
+make sensitivity              # move each weight and assumption 20% down and up: what happens to the top 25 and tiers
+make tier-map                 # redraw docs/tier-map.svg (the map at the top of this README) from the committed build
 make freshness                # is the committed build on the newest FCC, ACS and Ookla releases?
 make rebuild                  # after a new release: every step above from acs to eval, plus the badge
 ```
@@ -260,6 +250,37 @@ share of all unserved homes in those hexes.
 - The paper's cells (resolution 6, about 36 km2) are smaller than this model's (resolution 5). Set
   `capacity.h3_resolution: 6` to try theirs; the ceiling is scaled by area so it stays per res-5 cell.
 
+### How robust is it (weekend 8)
+
+`make sensitivity` moves each fit weight, the urban weight and each capacity assumption 20% down and up, one at a
+time, then all of them at once in 200 random draws (seeded, so a rerun gives the same answer). It works from the
+committed build with the same recompute as the MCP `what_if` tool, and writes `site/sources/meta/sensitivity.csv` and
+`sensitivity_top.csv`, which the site's methodology and write-up pages show. The build has Push 623, Grow 977, Hold 67
+when recomputed from the published, rounded percentiles; one county (Alcona, MI) sits on a cutoff and lands one tier
+off, so every scenario is compared with the recomputed build.
+
+| Moved 20% down / up | Top 25 kept | Counties changing tier | Hold counties |
+| --- | --- | --- | --- |
+| Need weight | 25 / 24 | 116 / 109 | 65 / 64 |
+| Ability to pay weight | 24 / 24 | 106 / 99 | 66 / 66 |
+| Headroom weight | 24 / 25 | 117 / 108 | 67 / 66 |
+| Competition weight | 25 / 25 | 62 / 48 | 66 / 67 |
+| Urban weight | 25 / 25 | 17 / 14 | 66 / 67 |
+| Cell capacity | 25 / 25 | 10 / 10 | 77 / 57 |
+| Take rate, homes without 100/20 | 25 / 25 | 8 / 4 | 59 / 71 |
+| Take rate, homes with 100/20 | 25 / 25 | 4 / 3 | 63 / 70 |
+| Hold rule (share of unserved homes in full cells) | 25 / 25 | 3 / 7 | 70 / 60 |
+| All at once, 200 random draws | median 25, fewest 22 | median 103 | median 63 |
+
+- **What holds:** the top 25. No single change keeps fewer than 24, and Los Angeles stays first in every scenario
+  and every draw. A single weight moves at most 117 counties (3.6%) to another tier.
+- **What doesn't:** Hawaii County (rank 25) falls out of the top 25 in 4 of the 18 single changes and 87 of the 200
+  draws. Maricopa (AZ), Marion (FL) and Skagit (WA) fall out in a few draws. Hold moves from 57 to 77 counties across
+  a 20% change in the capacity assumptions, and from 86 to 26 when the cell capacity is halved or doubled, so treat
+  its size as a scenario.
+- **Why the top 25 holds:** score is market size times fit, and no fit weight changes market size. So the top 25
+  shows where the unserved homes are more than it tests the weights. Tiers, which need fit as well as size, move more.
+
 ### Known data issues
 
 - **Connecticut geography.** ACS 2020-2024 reports Connecticut as 9 planning regions, but the FCC still uses the 8 old counties. `make acs` pulls Connecticut at town level and rolls the towns up to the old counties with the Census crosswalk in `data/reference/`. Counts are summed and the ingest stops if households don't add up. Median income is the household-weighted average of town medians, so it is an approximation for those 8 counties.
@@ -267,12 +288,48 @@ share of all unserved homes in those hexes.
 - **Chugach and Copper River, Alaska.** These were split from Valdez-Cordova in 2019, so ACS 2015-2019 has no row for them and their conversion-target flag is unknown.
 - **Territories.** 11 FCC rows (American Samoa, Guam, Northern Mariana Islands, US Virgin Islands) have no ACS row because ACS county data covers only the states, DC and Puerto Rico. They are outside the model.
 
+## Build log: what each weekend found
+
+**Weekend 1 (data in).** Where Starlink is available can't tell you where to sell it, because the FCC's broadband map lists it almost everywhere. In at least 9 of 10 US counties, Starlink's listed residential coverage rounds to 100%. Only 3 of 3,232 counties fall below 70%, at about 1% each, and why is still unconfirmed (see Known data issues). So coverage stays out of the score. The v1 model ranks counties on what does vary: unmet demand, ability to pay and headroom (how little satellite service is already in use).
+
+**Weekend 2 (v1 score).** Ranking by unserved households alone let big, well-served metros lead: at full weight, 18 of the top 25 counties were already at least 94% served by terrestrial 100/20, and Los Angeles ranked first. Its gap appears to be mostly scattered urban addresses, not a lack of options. So urban unserved households now count at 0.25 of a rural one. At that weight, 9 of the top 25 are 94%+ served. Los Angeles still ranks first (score 15,551, ahead of Matanuska-Susitna at 11,555), because its gap is so large. The weight was not tuned to move it. `make sanity` prints how the ranking moves with the weight:
+
+| Urban weight | Los Angeles rank | Top-25 counties 94%+ served |
+| --- | --- | --- |
+| 0.1 | 3 | 8 |
+| 0.25 (default) | 1 | 9 |
+| 0.5 | 1 | 15 |
+| 1.0 (no discount) | 1 | 18 |
+
+v1 tiers: Push 657 counties, Grow 988, Low priority 1,575. The Hold tier waits for the capacity model (milestone 7).
+
+**Weekend 4 (MCP server).** The model can now be asked questions in plain English through a read-only MCP server, and every answer comes from fixed queries over the same committed files the site uses. Testing it against real questions found a quiet failure that unit tests on clean inputs missed: six independent cities (Baltimore, Richmond, St. Louis, Fairfax, Franklin and Roanoke) share a name with a county, and asking for just "Baltimore, MD" returned the county without saying a city existed. The server now asks which one is meant. The lesson is to check the model's answers against questions a person would actually ask, which is why 17 of them now run in CI on every pull request. The explanations also read their tier cutoffs from the build, so the text can't drift from the data if a threshold changes.
+
+**Weekend 5 (competitor layer).** Competition is now a fourth fit input: fewer cable, fiber and fixed wireless 100/20 options per home scores higher. It moved about 300 counties (about 10%) between tiers, almost all to a neighbouring tier, and left 23 of the top 25 in place, with Los Angeles still first. Fixed wireless drives most of it. Counties that dropped a tier have fixed wireless 100/20 for a median of 67 to 82% of homes, and counties that rose a tier for 22 to 28%. Competition and need are related (correlation 0.65 between their percentiles) but not the same. Tiers now: Push 657, Grow 1,010, Low priority 1,553.
+
+A separate flag marks 165 counties as conversion targets: their satellite share in 2015-2019, before Starlink sold to consumers, was in the top quarter, and fewer than half of homes can get cable or fiber at 100/20. In 114 of them the satellite share has grown less than 30% since then, or fallen, so much of that satellite base may still be Viasat or HughesNet (the survey can't tell which satellite). Okanogan County, WA is the other kind: its satellite share went from 13.7% to 25.3%, which is likely Starlink already selling there, and that high share is what keeps it Low priority on headroom.
+
+**Weekend 7 (capacity model, Washington and Georgia).** With the assumed cell capacity (114 subscribers per
+res-5 hex, scaled by latitude) and take rates (20% of unserved homes, 1% of served), 67 counties move from Push or
+Grow to **Hold**: 16 of Washington's 32 and 51 of Georgia's 63. In Washington they are the Puget Sound and I-5
+counties (Clark, Pierce, Snohomish, King, Kitsap and others) plus Spokane, where tens of thousands of homes without
+terrestrial 100/20 share a few cells. In Georgia the north is fullest: 82% of the unserved homes between 34 and 35 N
+sit in hexes over the ceiling, against 36% between 31 and 32 N. That north-south split matches the restricted band
+Hasan (arXiv 2611.34050) found in Starlink's December prices. Against the same paper, 71% of Starlink's BEAD award
+locations in Washington and 51% in Georgia fall in hexes over the ceiling, where Starlink offered only its Max plan
+at 75% and 41%. The base rates matter here: hexes over the ceiling hold 62% of all unserved homes in Washington and
+64% in Georgia, so Washington's award locations are more likely than average to be in one, and Georgia's less
+likely. Both put Washington higher, but that is a comparison of two state totals, not of places. Hold is
+very sensitive to the assumed capacity: at 228 subscribers per cell it covers 26 counties, at 57 it covers 86. 140
+counties are window closing: BEAD will bring fiber, cable or fixed wireless to a quarter or more of their unserved
+homes. Tiers now: Push 624, Grow 976, Hold 67, Low priority 1,553.
+
 ## Attribution
 
 BEAD award data: [BroadbandExpanded](https://broadbandexpanded.com/funding/beadfinalproposaldata), a project of the
 ACLP at New York Law School, compiled from state BEAD final proposals. It is not a substitute for the states' own data.
 
-Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps was accessed on 13 December 2026 from [AWS](https://aws.amazon.com/marketplace/pp/prodview-breawk6ljkovm#resources). Based on this project's analysis of Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps for Q3 2026. Ookla trademarks used under license and reprinted with permission. Ookla data is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); tables derived from it in this repo (`ookla_county`, `county_score_v1` and the site's `county_score.csv`) are shared under the same license and for noncommercial use.
+Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps was accessed on 13 December 2026 from [AWS](https://aws.amazon.com/marketplace/pp/prodview-breawk6ljkovm#resources). Based on this project's analysis of Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps for Q3 2026. Ookla trademarks used under license and reprinted with permission. Ookla data is licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); tables derived from it in this repo (`ookla_county`, `county_score_v1`, the site's `county_score.csv` and `sensitivity*.csv`, and `docs/tier-map.svg`) are shared under the same license and for noncommercial use.
 
 ## License
 
@@ -280,4 +337,13 @@ Code is under the [MIT License](LICENSE). Data derived from Ookla, including the
 
 ## What I'd do with internal data
 
-_Orders and churn from the CRM, real cell capacity, install lead times._
+Public data gets to a sensible shortlist. Starlink's own data would decide it:
+
+- **Orders, cancellations and churn** by county or cell would replace the demand proxy (unserved homes times fit)
+  with real conversion, and the weights could be fitted to it instead of chosen.
+- **Cell capacity and use**, and where the Max-only offer or a waitlist is switched on, would make Hold a
+  measurement, place by place, and show where new launches free up room to sell.
+- **Install and shipping lead times** and **conversion by sales channel** (online, retail, partners) would show where
+  demand already outruns supply and which channel to push where.
+- **CRM territories and win/loss notes** would test whether fixed wireless really is the rival the model says, and
+  would let the territory export go straight into territory planning, with a hold-out of counties to measure lift.

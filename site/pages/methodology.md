@@ -6,6 +6,22 @@ title: Methodology
 select * from meta.build_info
 ```
 
+```sql sensitivity
+select input, change, scenario_value, top_kept, top_kept_min, coalesce(top_dropped, '') as top_dropped,
+       tier_changes, tier_change_share, push, grow, hold
+from meta.sensitivity
+```
+
+```sql robust
+select
+    min(top_kept) filter (where "group" <> 'All at once')                        as single_min_kept,
+    max(top_kept_min) filter (where "group" = 'All at once')                     as joint_min_kept,
+    max(tier_change_share) filter (where "group" in ('Fit weight', 'Market size')) as max_tier_change_share,
+    min(hold) filter (where "group" = 'Capacity assumption')                     as hold_min,
+    max(hold) filter (where "group" = 'Capacity assumption')                     as hold_max
+from meta.sensitivity
+```
+
 The model ranks US counties on five things that vary from place to place: unmet demand, ability to pay, headroom, competition and market size. Every weight and threshold lives in one config file, [`config/weights.yaml`](https://github.com/dsshao821/starlink-market-model/blob/main/config/weights.yaml), and the whole pipeline reruns from public data with a handful of `make` commands.
 
 ## Why coverage isn't in the score
@@ -46,6 +62,26 @@ Starlink is offered almost everywhere, but a satellite beam can only serve so ma
 Change the capacity or the take rates and the Hold counties change a lot: doubling the capacity takes Hold from 67 counties to 26. Ask the MCP server's `what_if` tool to try other numbers.
 
 As a check, Starlink's own December 2026 prices (Hasan, arXiv 2611.34050) offered only its pricier Max plan at 75% of its BEAD grant locations in Washington and 41% in Georgia. In this model, 71% of those Washington locations and 51% of the Georgia ones sit in hexes over the assumed capacity. Both put Washington higher, but the paper shares state totals only, so this can't show that the model picks the same places.
+
+## How robust is it
+
+Every weight and capacity assumption above was moved 20% down and 20% up, one at a time, and then all of them at once in 200 random draws (`make sensitivity`). Each single change keeps at least <Value data={robust} column=single_min_kept /> of the top 25 counties, and no random draw keeps fewer than <Value data={robust} column=joint_min_kept />. A change to one weight moves at most <Value data={robust} column=max_tier_change_share fmt=pct1 /> of counties to another tier. Hold is the least stable result: <Value data={robust} column=hold_min /> to <Value data={robust} column=hold_max /> counties across the capacity changes.
+
+The top 25 holds partly because score is market size times fit, and no weight changes market size much. So the ranking says more about where the homes without good internet are than about the exact weights.
+
+<DataTable data={sensitivity} rows=20>
+    <Column id=input title="Input" />
+    <Column id=change title="Change" />
+    <Column id=scenario_value title="New value" />
+    <Column id=top_kept title="Top 25 kept" />
+    <Column id=top_dropped title="Dropped out" />
+    <Column id=tier_changes title="Counties changing tier" />
+    <Column id=push title="Push" />
+    <Column id=grow title="Grow" />
+    <Column id=hold title="Hold" />
+</DataTable>
+
+The last row is the 200 random draws: its top 25 count is the median, and the counties named dropped out of the top 25 in at least one draw.
 
 ## Competitors and conversion targets
 

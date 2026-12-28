@@ -1,0 +1,26 @@
+build_rank,county_fips,county_name,state,tier,worst_rank,worst_scenario,scenarios_kept,scenarios,draws_kept,draws
+1,06037,"Los Angeles County, California",CA,Push,1,build,18,18,200,200
+2,02170,"Matanuska-Susitna Borough, Alaska",AK,Push,3,Urban weight +20%,18,18,200,200
+3,06065,"Riverside County, California",CA,Push,3,build,18,18,200,200
+4,06071,"San Bernardino County, California",CA,Push,5,Headroom weight +20%,18,18,200,200
+5,06073,"San Diego County, California",CA,Push,5,build,18,18,200,200
+6,27137,"St. Louis County, Minnesota",MN,Push,6,build,18,18,200,200
+7,05007,"Benton County, Arkansas",AR,Push,7,build,18,18,200,200
+8,53011,"Clark County, Washington",WA,Hold,8,build,18,18,200,200
+9,53053,"Pierce County, Washington",WA,Hold,10,Headroom weight -20%,18,18,200,200
+10,04005,"Coconino County, Arizona",AZ,Push,10,build,18,18,200,200
+11,53061,"Snohomish County, Washington",WA,Hold,11,build,18,18,200,200
+12,53063,"Spokane County, Washington",WA,Hold,13,Headroom weight -20%,18,18,200,200
+13,53067,"Thurston County, Washington",WA,Hold,14,Headroom weight -20%,18,18,200,200
+14,53041,"Lewis County, Washington",WA,Hold,15,Headroom weight +20%,18,18,200,200
+15,06097,"Sonoma County, California",CA,Push,16,Ability to pay weight -20%,18,18,200,200
+16,53009,"Clallam County, Washington",WA,Hold,16,build,18,18,200,200
+17,53073,"Whatcom County, Washington",WA,Hold,18,Ability to pay weight -20%,18,18,200,200
+18,12001,"Alachua County, Florida",FL,Push,19,Ability to pay weight -20%,18,18,200,200
+19,12039,"Gadsden County, Florida",FL,Push,20,Ability to pay weight +20%,18,18,200,200
+20,04013,"Maricopa County, Arizona",AZ,Grow,25,Urban weight -20%,18,18,185,200
+21,26087,"Lapeer County, Michigan",MI,Push,24,Ability to pay weight -20%,18,18,200,200
+22,53057,"Skagit County, Washington",WA,Hold,23,Ability to pay weight -20%,18,18,199,200
+23,55031,"Douglas County, Wisconsin",WI,Push,24,Urban weight +20%,18,18,200,200
+24,12083,"Marion County, Florida",FL,Push,24,build,18,18,187,200
+25,15001,"Hawaii County, Hawaii",HI,Push,28,Ability to pay weight -20%,14,18,113,200
