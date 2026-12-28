@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import * as echarts from 'echarts';
 	import { TIER_COLORS, TIER_LABELS, TIER_ORDER } from './tierColors.js';
+	import { areaOptions, areaBounds, prepare, REGION_ORDER } from './mapAreas.js';
 
 	export let rows = [];
 	export let height = 520;
@@ -13,37 +14,23 @@
 	let status = 'Loading map...';
 	let mapReady = false; // the county outlines are registered with ECharts
 	let resizeObserver;
+	let geo = null; // the county outlines, with the insets already moved
+	let area = 'all'; // what the zoom picker shows: 'all', 'region:West' or 'state:53'
+
+	// The picker: the whole US, then each region with its states under it, then Puerto Rico.
+	const options = areaOptions();
+	const groups = REGION_ORDER.map((g) => ({ name: g === 'Territory' ? 'Territory' : g, options: options.filter((o) => o.group === g) }));
 
 	const byFips = new Map();
 
-	// Move Alaska, Hawaii and Puerto Rico next to the lower 48 so one view shows everything.
-	// This is a drawing shortcut, not a map projection: positions and sizes of the insets are approximate.
-	function shift(coords, f) {
-		if (typeof coords[0] === 'number') {
-			let [x, y] = coords;
-			if (x > 0) x -= 360; // Aleutian islands east of the 180th meridian
-			return f(x, y);
-		}
-		return coords.map((c) => shift(c, f));
-	}
-	const insets = {
-		'02': (x, y) => [(x + 150) * 0.22 - 118, (y - 63) * 0.4 + 26.5], // Alaska, shrunk
-		'15': (x, y) => [x + 157.5 - 107, y - 20.5 + 25], // Hawaii, moved
-		'72': (x, y) => [x + 66.2 - 75, y - 18.2 + 25] // Puerto Rico, moved
-	};
-
-	function prepare(geo) {
-		for (const feat of geo.features) {
-			const fips = feat.properties.county_fips;
-			feat.properties.name = fips; // ECharts matches map regions to data by name
-			const f = insets[fips.slice(0, 2)];
-			feat.geometry.coordinates = shift(feat.geometry.coordinates, f ?? ((x, y) => [x > 0 ? x - 360 : x, y]));
-		}
-		return geo;
-	}
-
 	function render() {
 		if (!chart || !mapReady || !rows?.length) return;
+		// A picked region or state fills the chart (boundingCoords plus a box layout); the whole US keeps the
+		// original framing. Scrolling and dragging still work from either view.
+		const bounds = area === 'all' ? null : areaBounds(geo, area);
+		const framing = bounds
+			? { boundingCoords: bounds, top: 8, bottom: 8, left: 8, right: 8, zoom: 1 }
+			: { layoutCenter: ['50%', '50%'], layoutSize: '100%', zoom: 1.4 };
 		byFips.clear();
 		for (const r of rows) byFips.set(String(r.county_fips), r);
 		chart.setOption(
@@ -66,12 +53,10 @@
 						type: 'map',
 						map: 'counties',
 						roam: true,
-						zoom: 1.4,
+						...framing,
 						scaleLimit: { min: 1, max: 40 },
 						selectedMode: false,
 						aspectScale: 0.78,
-						layoutCenter: ['50%', '50%'],
-						layoutSize: '100%',
 						itemStyle: { borderColor: 'rgba(148,163,184,0.35)', borderWidth: 0.3 },
 						emphasis: { label: { show: false }, itemStyle: { borderColor: '#ffffff', borderWidth: 1.2 } },
 						label: { show: false },
@@ -97,7 +82,8 @@
 		try {
 			const res = await fetch(`${base}/counties.geojson`);
 			if (!res.ok) throw new Error(String(res.status));
-			echarts.registerMap('counties', prepare(await res.json()));
+			geo = prepare(await res.json());
+			echarts.registerMap('counties', geo);
 			mapReady = true;
 			render();
 		} catch (e) {
@@ -105,7 +91,7 @@
 		}
 	});
 
-	$: if (mapReady && rows) render();
+	$: if (mapReady && rows && area) render();
 
 	onDestroy(() => {
 		resizeObserver?.disconnect();
@@ -114,6 +100,19 @@
 </script>
 
 <div class="county-map">
+	<label class="zoom">
+		<span>Zoom to</span>
+		<select bind:value={area} aria-label="Zoom the map to a region or state">
+			<option value="all">All of the US</option>
+			{#each groups as g}
+				<optgroup label={g.name}>
+					{#each g.options as o}
+						<option value={o.value}>{o.label}</option>
+					{/each}
+				</optgroup>
+			{/each}
+		</select>
+	</label>
 	<div bind:this={el} class="chart" style="height: {height}px;" />
 	{#if status}<p class="status">{status}</p>{/if}
 	<ul class="legend" aria-label="Map colors">
@@ -121,7 +120,7 @@
 			<li><span class="swatch" style="background: {TIER_COLORS[t]}" />{TIER_LABELS[t] ?? t}</li>
 		{/each}
 	</ul>
-	<p class="hint">Scroll to zoom, drag to pan, click a county for its page. Alaska, Hawaii and Puerto Rico are moved next to the lower 48 and not to scale.</p>
+	<p class="hint">Pick a region or state to zoom to it, or scroll to zoom and drag to pan. Click a county for its page. Alaska, Hawaii and Puerto Rico are moved next to the lower 48 and not to scale.</p>
 </div>
 
 <style>
@@ -131,6 +130,25 @@
 	}
 	.chart {
 		width: 100%;
+	}
+	.zoom {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0 0 0.5rem;
+		font-size: 0.875rem;
+	}
+	.zoom select {
+		font: inherit;
+		padding: 0.2rem 0.4rem;
+		border: 1px solid rgba(148, 163, 184, 0.6);
+		border-radius: 4px;
+		background: transparent;
+		color: inherit;
+	}
+	.zoom select option,
+	.zoom select optgroup {
+		color: initial;
 	}
 	.status {
 		position: absolute;
