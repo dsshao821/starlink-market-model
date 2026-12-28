@@ -138,3 +138,18 @@ export function areaBounds(geo, value, pad = 0.06) {
 	const py = Math.max((y1 - y0) * pad, 0.15);
 	return [[x0 - px, y1 + py], [x1 + px, y0 - py]];
 }
+
+// How much ECharts squeezes longitude against latitude. The map series and areaFraming must agree on it.
+export const ASPECT_SCALE = 0.78;
+
+// ECharts series options that frame a box from areaBounds on a width x height chart without stretching it.
+// (Giving top, bottom, left and right together would fill the chart and ignore the map's shape.) layoutSize
+// is the longer side of the drawn area in pixels, so it depends on the chart's size: recompute on resize.
+export function areaFraming(bounds, width, height, margin = 8) {
+	const [[west, north], [east, south]] = bounds;
+	const aspect = ((east - west) / (north - south)) * ASPECT_SCALE;
+	const w = width - 2 * margin;
+	const h = height - 2 * margin;
+	const layoutSize = aspect > 1 ? Math.min(w, h * aspect) : Math.min(h, w / aspect);
+	return { boundingCoords: bounds, layoutCenter: ['50%', '50%'], layoutSize, zoom: 1 };
+}

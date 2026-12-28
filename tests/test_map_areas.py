@@ -56,3 +56,16 @@ def test_bounds_frame_each_area(areas):
     # a tiny area still gets some room around it
     (dw, dn), (de, ds) = b["state:11"]
     assert de - dw >= 0.3 and dn - ds >= 0.3
+
+
+def test_framing_keeps_the_shape_and_fits_the_chart(areas):
+    for f in areas["framings"]:
+        # top/bottom/left/right together would make ECharts stretch the map to fill the chart
+        assert not {"top", "bottom", "left", "right"} & set(f), f["value"]
+        (w, n), (e, s) = f["boundingCoords"]
+        aspect = (e - w) / (n - s) * areas["aspectScale"]
+        width, height = ((f["layoutSize"], f["layoutSize"] / aspect) if aspect > 1
+                         else (f["layoutSize"] * aspect, f["layoutSize"]))
+        room_w, room_h = f["width"] - 16, f["height"] - 16
+        assert width <= room_w + 1e-6 and height <= room_h + 1e-6, f["value"]
+        assert width == pytest.approx(room_w) or height == pytest.approx(room_h), f["value"]

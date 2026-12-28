@@ -4,7 +4,7 @@
 	import { goto } from '$app/navigation';
 	import * as echarts from 'echarts';
 	import { TIER_COLORS, TIER_LABELS, TIER_ORDER } from './tierColors.js';
-	import { areaOptions, areaBounds, prepare, REGION_ORDER } from './mapAreas.js';
+	import { areaOptions, areaBounds, areaFraming, prepare, ASPECT_SCALE, REGION_ORDER } from './mapAreas.js';
 
 	export let rows = [];
 	export let height = 520;
@@ -25,11 +25,11 @@
 
 	function render() {
 		if (!chart || !mapReady || !rows?.length) return;
-		// A picked region or state fills the chart (boundingCoords plus a box layout); the whole US keeps the
+		// A picked region or state is scaled to fit the chart in its own shape; the whole US keeps the
 		// original framing. Scrolling and dragging still work from either view.
 		const bounds = area === 'all' ? null : areaBounds(geo, area);
 		const framing = bounds
-			? { boundingCoords: bounds, top: 8, bottom: 8, left: 8, right: 8, zoom: 1 }
+			? areaFraming(bounds, chart.getWidth(), chart.getHeight())
 			: { layoutCenter: ['50%', '50%'], layoutSize: '100%', zoom: 1.4 };
 		byFips.clear();
 		for (const r of rows) byFips.set(String(r.county_fips), r);
@@ -56,7 +56,7 @@
 						...framing,
 						scaleLimit: { min: 1, max: 40 },
 						selectedMode: false,
-						aspectScale: 0.78,
+						aspectScale: ASPECT_SCALE,
 						itemStyle: { borderColor: 'rgba(148,163,184,0.35)', borderWidth: 0.3 },
 						emphasis: { label: { show: false }, itemStyle: { borderColor: '#ffffff', borderWidth: 1.2 } },
 						label: { show: false },
@@ -77,7 +77,15 @@
 		chart.on('click', (e) => {
 			if (byFips.has(e.name)) goto(`${base}/county/${e.name}`);
 		});
-		resizeObserver = new ResizeObserver(() => requestAnimationFrame(() => chart?.resize()));
+		resizeObserver = new ResizeObserver(() =>
+			requestAnimationFrame(() => {
+				if (!chart) return;
+				const [width, height] = [chart.getWidth(), chart.getHeight()];
+				chart.resize();
+				// a picked area's size is in pixels, so work it out again (this also resets any dragging)
+				if (area !== 'all' && (chart.getWidth() !== width || chart.getHeight() !== height)) render();
+			})
+		);
 		resizeObserver.observe(el);
 		try {
 			const res = await fetch(`${base}/counties.geojson`);
@@ -102,7 +110,7 @@
 <div class="county-map">
 	<label class="zoom">
 		<span>Zoom to</span>
-		<select bind:value={area} aria-label="Zoom the map to a region or state">
+		<select bind:value={area} aria-label="Zoom to a region or state">
 			<option value="all">All of the US</option>
 			{#each groups as g}
 				<optgroup label={g.name}>
