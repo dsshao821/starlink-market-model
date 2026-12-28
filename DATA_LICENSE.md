@@ -7,6 +7,7 @@ The code in this repository is under the MIT License (see `LICENSE`). The data i
 The county scores use Speedtest® by Ookla® Global Fixed and Mobile Network Performance Maps, which Ookla publishes under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Anything derived from that data is shared under the same license: attribution required, noncommercial use only, and adaptations shared under the same terms. That covers:
 
 - `site/sources/counties/county_score.csv` (committed; feeds the site)
+- `site/sources/meta/sensitivity.csv`, `site/sources/meta/sensitivity_top.csv` and `docs/tier-map.svg` (weekend 8; recomputed scores, ranks and tiers from `county_score.csv`)
 - the scores, ranks, tiers and tables published on the site
 - `data/processed/ookla_county.parquet` and the `county_score_v1` table, if you build them locally with the pipeline
 

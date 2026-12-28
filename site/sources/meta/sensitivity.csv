@@ -1,0 +1,20 @@
+group,input,change,build_value,scenario_value,top_kept,top_kept_min,top_dropped,top_added,rank_1,tier_changes,tier_change_share,push,grow,hold,low_priority
+Fit weight,Ability to pay weight,-20%,0.3,0.24,24,24,"Hawaii County, Hawaii","Rapides Parish, Louisiana","Los Angeles County, California",106,0.033,634,972,66,1548
+Fit weight,Ability to pay weight,+20%,0.3,0.36,24,24,"Hawaii County, Hawaii","Baldwin County, Alabama","Los Angeles County, California",99,0.031,623,975,66,1556
+Fit weight,Competition weight,-20%,0.15,0.12,25,25,,,"Los Angeles County, California",62,0.019,625,976,66,1553
+Fit weight,Competition weight,+20%,0.15,0.18,25,25,,,"Los Angeles County, California",48,0.015,628,979,67,1546
+Fit weight,Headroom weight,-20%,0.25,0.2,24,24,"Hawaii County, Hawaii","Fauquier County, Virginia","Los Angeles County, California",117,0.036,634,980,67,1539
+Fit weight,Headroom weight,+20%,0.25,0.3,25,25,,,"Los Angeles County, California",108,0.034,627,960,66,1567
+Fit weight,Need weight,-20%,0.45,0.36,25,25,,,"Los Angeles County, California",116,0.036,625,965,65,1565
+Fit weight,Need weight,+20%,0.45,0.54,24,24,"Hawaii County, Hawaii","Navajo County, Arizona","Los Angeles County, California",109,0.034,639,983,64,1534
+Market size,Urban weight,-20%,0.25,0.2,25,25,,,"Los Angeles County, California",17,0.005,623,979,66,1552
+Market size,Urban weight,+20%,0.25,0.3,25,25,,,"Los Angeles County, California",14,0.004,621,979,67,1553
+Capacity assumption,Cell capacity (subscribers per cell),-20%,114,91.2,25,25,,,"Los Angeles County, California",10,0.003,621,969,77,1553
+Capacity assumption,Cell capacity (subscribers per cell),+20%,114,136.8,25,25,,,"Los Angeles County, California",10,0.003,626,984,57,1553
+Capacity assumption,Hold rule (share of unserved homes in full cells),-20%,0.5,0.4,25,25,,,"Los Angeles County, California",3,0.001,623,974,70,1553
+Capacity assumption,Hold rule (share of unserved homes in full cells),+20%,0.5,0.6,25,25,,,"Los Angeles County, California",7,0.002,624,983,60,1553
+Capacity assumption,"Take rate, homes with terrestrial 100/20",-20%,0.01,0.008,25,25,,,"Los Angeles County, California",4,0.001,624,980,63,1553
+Capacity assumption,"Take rate, homes with terrestrial 100/20",+20%,0.01,0.012,25,25,,,"Los Angeles County, California",3,0.001,623,974,70,1553
+Capacity assumption,"Take rate, homes without terrestrial 100/20",-20%,0.2,0.16,25,25,,,"Los Angeles County, California",8,0.002,626,982,59,1553
+Capacity assumption,"Take rate, homes without terrestrial 100/20",+20%,0.2,0.24,25,25,,,"Los Angeles County, California",4,0.001,622,974,71,1553
+All at once,Every weight and assumption above,"random, up to 20% each way, 200 draws",,,25,22,"Maricopa County, Arizona; Skagit County, Washington; Marion County, Florida; Hawaii County, Hawaii",,"Los Angeles County, California (200 of 200)",103,0.032,629,977,63,1550

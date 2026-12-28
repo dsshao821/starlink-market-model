@@ -1,4 +1,4 @@
-.PHONY: fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
+.PHONY: sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
 
 acs:
 	uv run --env-file .env python -m smm.ingest_acs
@@ -99,6 +99,16 @@ site-dev:
 site:
 	cd site && npm run sources && npm run build
 
+# Weekend 8: move each weight and capacity assumption 20% down and up (and all of them at once, 200 random
+# draws), and see what happens to the top 25 and the tiers. Reads the committed site data; writes the two
+# tables the site's write-up and methodology show (site/sources/meta/sensitivity*.csv).
+sensitivity:
+	uv run python -m smm.sensitivity --write
+
+# Weekend 8: the tier map in the README (docs/tier-map.svg), drawn from the committed site data.
+tier-map:
+	uv run python -m smm.tier_map
+
 # MCP server over stdio (Claude Desktop starts it for you; see the README).
 mcp:
 	uv run smm-mcp
@@ -127,5 +137,5 @@ celestrak:
 # Set the new release in config/weights.yaml first (the data-update issue says what to change).
 # The eval's expected numbers come from the old build, so after a real rebuild some may fail:
 # update the ones that moved for a real reason.
-rebuild: acs acs-pre-starlink county ookla ookla-county competitors score sanity fcc-locations bead celestrak-latest capacity capacity-check site-data freshness-write test eval
-	@echo "Rebuilt. Read the sanity output above, then commit site/sources/, site/static/counties.geojson and docs/freshness.*"
+rebuild: acs acs-pre-starlink county ookla ookla-county competitors score sanity fcc-locations bead celestrak-latest capacity capacity-check site-data sensitivity tier-map freshness-write test eval
+	@echo "Rebuilt. Read the sanity output above, then commit site/sources/, site/static/counties.geojson, docs/tier-map.svg and docs/freshness.*"
