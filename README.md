@@ -253,8 +253,9 @@ and the MCP `what_if` tool and `make capacity-check` show how far Hold moves whe
 - **Window closing** (a flag, not in the score): BEAD awards for fiber, cable or fixed wireless cover at least 25% of
   a county's unserved homes, so new terrestrial service is coming in the next few years. Sell now, expect churn.
   BEAD awards to Starlink and Amazon Leo are counted separately. Only awards at homes the FCC map lists without
-  terrestrial 100/20 count: states set BEAD eligibility on earlier maps, and some awarded homes already have 100/20
-  on this one, so counting every award against the unserved homes could pass 100%.
+  terrestrial 100/20 count: states set BEAD eligibility on earlier maps and don't count unlicensed fixed wireless as
+  served, which this model does. So some awarded homes count as served here, and counting every award against the
+  unserved homes could pass 100%.
 
 **Validation: what the comparison with Starlink's prices can and can't show.** Hasan (arXiv 2611.34050) priced
 Starlink at about 166,000 H3 resolution-6 cells in October to December 2026. By December, outside Alaska, Starlink
@@ -361,8 +362,10 @@ counties passed 100%. States set BEAD eligibility on earlier maps and their own 
 2026 map already lists terrestrial 100/20 at many awarded homes: 31% in Washington (36,819 of 117,938), 49% in
 Georgia (50,001 of 101,044) and 72% in California (138,939 of 192,363). Now only awards at homes the map lists as
 unserved count, a share over 100% stops the build, and window closing drops from 183 counties to 141. It isn't in the
-score, so no tier moved. The 55% overall is worth a look of its own: some awarded homes may have been built out since
-eligibility was set, and some may be listed as served by service BEAD doesn't count.
+score, so no tier moved. Part of the 55% overall is a difference in definitions: BEAD doesn't count unlicensed
+fixed wireless as served, and this model does. In Washington, 15,713 of the 36,819 (43%) are served only by it, so
+the share there is probably too low; in Georgia only 4 are, and California wasn't checked. The rest isn't explained
+yet: some homes may have been built out since eligibility was set.
 
 ## Attribution
 

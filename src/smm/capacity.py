@@ -73,8 +73,8 @@ def build_parts(con: duckdb.DuckDBPyConnection, location_files: dict[str, Path],
                count(*) FILTER (WHERE l.served_100_20)                          AS served,
                count(*) FILTER (WHERE l.starlink_listed)                        AS starlink_listed,
                count(b.location_id) FILTER (WHERE b.terrestrial)                AS bead_terrestrial,
-               -- BEAD eligibility was set on earlier FCC maps; some awarded homes have terrestrial 100/20 on
-               -- this one. Only awards at homes this map calls unserved count toward window closing.
+               -- BEAD eligibility was set on earlier FCC maps and without counting unlicensed fixed wireless, so
+               -- some awarded homes have terrestrial 100/20 here. Only awards at homes this map calls unserved count toward window closing.
                count(b.location_id) FILTER (WHERE b.terrestrial AND NOT l.served_100_20) AS bead_terrestrial_unserved,
                count(b.location_id) FILTER (WHERE b.fiber)                      AS bead_fiber,
                count(b.location_id) FILTER (WHERE b.spacex)                     AS bead_spacex,
@@ -119,7 +119,7 @@ def county_capacity(con: duckdb.DuckDBPyConnection, score_file: Path, cfg: dict)
 
     bead_terrestrial_share is terrestrial awards at homes this FCC map lists without terrestrial 100/20, over
     all such homes, so it can't pass 100%. bead_terrestrial counts every terrestrial award, including ones at
-    homes the map now lists as served (BEAD eligibility was set on earlier maps)."""
+    homes counted as served here (BEAD eligibility used earlier maps and excludes unlicensed fixed wireless)."""
     p = hold.Params.from_config(cfg["capacity"]).check()
     by_county = hold.counties(con, "hex_parts", p)
     tiers = dict(con.execute(f"SELECT county_fips, tier FROM read_parquet('{score_file}')").fetchall())
