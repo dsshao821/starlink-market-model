@@ -1,19 +1,23 @@
-"""Precomputed MCP answers for the site's homepage.
+"""Precomputed MCP answers for the site's homepage, made at site build time.
 
-    make site-examples        # after `make site-data`; commit the JSON and the GIF copy it writes
+    make site-examples        # `make site-dev` and `make site` run it for you
 
 The MCP server runs only on your own computer, so the homepage shows what it says instead: a few
 questions, each sent to the real server over stdio (the way Claude Desktop starts it) against the
-committed site data, with the tool's own output, lightly trimmed. Every sentence in an answer is
-copied from a field of the tool's output; nothing is written by hand or by a model.
+site data in site/sources/, with the tool's own output, lightly trimmed. Every answer is built from
+fields of the tool's output; nothing is written by hand or by a model.
 
-Writes:
-- site/components/mcpExamples.json   the questions, the tool calls, the answers and the trimmed output
-- site/static/mcp-demo.gif           a copy of docs/mcp-demo.gif, so the site can show the recording
+Writes site/components/mcpExamples.json, which is git-ignored: the site workflow writes it right
+before each build, from the same files the map is built from, so the answers can't fall out of step
+with the data on the page.
 
-Each question names the tier it expects. If a rebuild moves a county out of that tier, this stops
-with an error, because the question would no longer be true: pick another county, or reword it.
-tests/test_site_examples.py fails while the committed JSON or GIF is out of step with the build.
+Each explain_area or competitor_view question names the tier it expects. If a rebuild moves a county
+out of that tier, this stops with an error, because the question would no longer be true; the tests
+run the same check, so a rebuild pull request shows it before anything deploys. Pick another county
+or reword the question in QUESTIONS.
+
+`--empty` writes a file with no examples, for site builds on the made-up counties of `make site-sample`
+(the homepage then leaves the section out).
 """
 from __future__ import annotations
 
@@ -21,7 +25,6 @@ import argparse
 import json
 import logging
 import os
-import shutil
 import sys
 from pathlib import Path
 
@@ -32,19 +35,19 @@ from mcp.client import Client
 from smm.paths import ROOT
 
 EXAMPLES_JSON = ROOT / "site" / "components" / "mcpExamples.json"
-GIF_SRC = ROOT / "docs" / "mcp-demo.gif"
-GIF_SITE = ROOT / "site" / "static" / "mcp-demo.gif"
 
-# question, tool call, and the tier the question assumes (checked on every run)
+# question, tool call, and the tier the question assumes (checked on every run). One question per tool
+# where possible, so the homepage shows the server's range. The what_if call is filled in at run time
+# with twice this build's assumed cell ceiling.
 QUESTIONS = [
     {"question": "Why is Okanogan County, WA only Low priority?",
      "tool": "explain_area", "args": {"area": "Okanogan County, WA"}, "expect_tier": "Low priority"},
     {"question": "Clark County, WA scores near the top. Why is it Hold instead of Push?",
      "tool": "explain_area", "args": {"area": "Clark County, WA"}, "expect_tier": "Hold"},
-    {"question": "Why does Matanuska-Susitna Borough, AK rank so high?",
-     "tool": "explain_area", "args": {"area": "Matanuska-Susitna Borough, AK"}, "expect_tier": "Push"},
     {"question": "Is Webster County, MO a conversion target, and who does Starlink compete with there?",
      "tool": "competitor_view", "args": {"area": "Webster County, MO"}, "expect_tier": "Push"},
+    {"question": "What if each satellite cell could serve twice as many subscribers as the model assumes?",
+     "tool": "what_if", "args": {"ceiling_subscribers_per_cell": "twice the build's", "n": 5}},
 ]
 
 # the one raw value shown next to each input in the explain_area table: (key, label, format)
@@ -71,7 +74,9 @@ def sentences(text: str) -> list[str]:
 
 
 def call_text(tool: str, args: dict) -> str:
-    return f"{tool}(" + ", ".join(f"{k}={json.dumps(v)}" for k, v in args.items()) + ")"
+    def show(v):
+        return json.dumps(int(v) if isinstance(v, float) and v.is_integer() else v)
+    return f"{tool}(" + ", ".join(f"{k}={show(v)}" for k, v in args.items()) + ")"
 
 
 def from_explain(r: dict) -> dict:
@@ -112,7 +117,7 @@ def from_competitors(r: dict) -> dict:
     answer = [
         f"Conversion target: {'yes' if ct['flag'] else 'no'}. {ct['why']}",
         f"Competition input: {cp['effect']} (competitive pressure {cp['value']:g}, percentile {cp['percentile']:.2f}; "
-        f"{cp['percentile_note'].rstrip('.')}).",
+        f"{cp['percentile_note'][:1].lower()}{cp['percentile_note'][1:].rstrip('.')}).",
         "Largest terrestrial providers: " + ", ".join(
             f"{p['provider']} ({p['share_of_homes']:.0%} of homes)" for p in pr["terrestrial"][:4]) + ".",
         "Satellite providers: " + ", ".join(f"{p['provider']} ({p['kind']})" for p in pr["satellite"]) + ".",
@@ -134,7 +139,30 @@ def from_competitors(r: dict) -> dict:
     }
 
 
-BUILDERS = {"explain_area": from_explain, "competitor_view": from_competitors}
+def from_what_if(r: dict) -> dict:
+    tc, ch = r["tier_counts"], r["changed_tier"]
+    ceil = r["changes"]["capacity"]["ceiling_subscribers_per_cell"]
+    tiers = ("Push", "Grow", "Hold", "Low priority")
+    answer = [
+        f"Assumed cell ceiling: {ceil['build']:g} subscribers in this build, {ceil['scenario']:g} in the scenario.",
+        f"{ch['count']} counties change tier. Hold goes from {tc['build']['Hold']} counties to "
+        f"{tc['scenario']['Hold']}, and Push from {tc['build']['Push']} to {tc['scenario']['Push']}.",
+        "Highest-scoring counties that change: " + "; ".join(
+            f"{c['county_name']} ({c['from']} to {c['to']}, rank {c['rank_scenario']})"
+            for c in ch["counties"][:3]) + ".",
+    ]
+    answer += [n for n in r["notes"] if n.startswith(("Hold is modelled", "The build column"))]
+    rows = [[t, f"{tc['build'][t]:,}", f"{tc['scenario'][t]:,}"] for t in tiers]
+    trimmed = {k: r[k] for k in ("scope", "changes", "tier_counts", "changed_tier", "notes")}
+    trimmed["top_counties (first 3)"] = r["top_counties"][:3]
+    return {
+        "answer": answer,
+        "table": {"columns": ["Tier", "This build", "Twice the ceiling"], "rows": rows},
+        "output": trimmed,
+    }
+
+
+BUILDERS = {"explain_area": from_explain, "competitor_view": from_competitors, "what_if": from_what_if}
 
 
 async def ask_all(data_dir: str | None) -> tuple[list[dict], dict]:
@@ -152,11 +180,16 @@ async def ask_all(data_dir: str | None) -> tuple[list[dict], dict]:
 
         fresh = parse(await client.call_tool("data_freshness", {}))
         for q in QUESTIONS:
-            result = parse(await client.call_tool(q["tool"], q["args"]))
-            if result["tier"] != q["expect_tier"]:
+            args = dict(q["args"])
+            if q["tool"] == "what_if":
+                # no changes: the scenario's capacity block is this build's
+                base = parse(await client.call_tool("what_if", {"n": 1}))
+                args["ceiling_subscribers_per_cell"] = 2 * base["scenario"]["capacity"]["ceiling_subscribers_per_cell"]
+            result = parse(await client.call_tool(q["tool"], args))
+            if "expect_tier" in q and result["tier"] != q["expect_tier"]:
                 raise SystemExit(f"{q['question']!r} assumes {q['expect_tier']}, but {result['county_name']} is now "
                                  f"{result['tier']}. Change the question in smm/site_examples.py.")
-            out.append({"question": q["question"], "tool": q["tool"], "call": call_text(q["tool"], q["args"]),
+            out.append({"question": q["question"], "tool": q["tool"], "call": call_text(q["tool"], args),
                         **BUILDERS[q["tool"]](result)})
     return out, fresh
 
@@ -173,13 +206,12 @@ def render(doc: dict) -> str:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--data-dir", help="folder with counties/county_score.csv and meta/build_info.csv")
+    ap.add_argument("--empty", action="store_true", help="write no examples (site builds on made-up counties)")
     args = ap.parse_args(argv)
     logging.getLogger("mcp").setLevel(logging.CRITICAL)
-    doc = build(args.data_dir)
+    doc = {"built_on": None, "examples": []} if args.empty else build(args.data_dir)
     EXAMPLES_JSON.write_text(render(doc))
-    shutil.copyfile(GIF_SRC, GIF_SITE)
-    print(f"Wrote {EXAMPLES_JSON.relative_to(ROOT)} ({len(doc['examples'])} questions, build {doc['built_on']}) "
-          f"and copied {GIF_SRC.relative_to(ROOT)} to {GIF_SITE.relative_to(ROOT)}")
+    print(f"Wrote {EXAMPLES_JSON.relative_to(ROOT)} ({len(doc['examples'])} questions, build {doc['built_on']})")
 
 
 if __name__ == "__main__":

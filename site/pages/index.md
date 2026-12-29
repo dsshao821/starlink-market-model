@@ -49,6 +49,8 @@ order by score_rank
 
 An unofficial model that ranks <Value data={info} column=scored fmt="#,##0" /> of the <Value data={info} column=counties fmt="#,##0" /> counties and county equivalents in the US and Puerto Rico by how good a sales opportunity they are for Starlink: unmet demand for fast internet, ability to pay, and how little satellite service is already in use. Built on public FCC, Census and Ookla data. Not affiliated with or endorsed by SpaceX or Starlink.
 
+You can also ask it questions in plain English through its MCP server. [See four example answers](#mcp-examples).
+
 <HowItsBuilt />
 
 <Grid cols=4>
@@ -67,9 +69,11 @@ Click a county to see why it scored the way it did.
 
 <CountyMap data={map_counties} height=520 />
 
+<div id="mcp-examples"></div>
+
 ## Ask it in plain English
 
-The model also comes as an MCP server, so Claude can answer questions about any county with the model's own numbers: why it got its tier, how it compares, who competes there, and what changes under other assumptions.
+The model also comes as an MCP server, so Claude can answer questions about any county with the model's own numbers: why it got its tier, who competes there, how counties compare, and what changes under other assumptions.
 
 <McpExamples />
 

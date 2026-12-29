@@ -1,32 +1,18 @@
 <script>
-	// The homepage's "Ask it in plain English" section: the MCP demo recording and a few answers the
-	// real MCP server gave on this build. mcpExamples.json is written by `make site-examples`
-	// (src/smm/site_examples.py); don't edit it by hand.
-	import { base } from '$app/paths';
+	// The homepage's "Ask it in plain English" section: a few answers the real MCP server gave on the
+	// site data this page is built from. mcpExamples.json is git-ignored and written right before each
+	// build by `make site-examples` (src/smm/site_examples.py); `make site-dev` and `make site` run it.
 	import doc from './mcpExamples.json';
 
 	const README_MCP = 'https://github.com/dsshao821/starlink-market-model#ask-it-questions-mcp-server';
 	let open = 0; // the example shown; the first one opens by default
 </script>
 
+{#if doc.examples.length}
 <section class="mcp" aria-label="Ask it in plain English">
-	<figure class="demo">
-		<img
-			src="{base}/mcp-demo.gif"
-			alt="Claude Code answering three questions through the MCP server: Texas Push counties, why Okanogan County is Low priority, and Baltimore"
-			loading="lazy"
-			width="1200"
-			height="267"
-		/>
-		<figcaption>
-			Claude Code asking the model's MCP server three questions. Recorded in a terminal, with the waits for
-			each answer cut short.
-		</figcaption>
-	</figure>
-
 	<p class="intro">
-		Four more answers, each from one call to the server's tools on the build of {doc.built_on}. Every sentence
-		below is copied from the tool's output, not written for this page.
+		Each answer below comes from one call to the server's tools on the build of {doc.built_on}, the same data
+		as the map. The answers are generated from the tool's output when the site is built, not written by hand.
 	</p>
 
 	<div class="tabs" role="tablist" aria-label="Example questions">
@@ -82,22 +68,12 @@
 		>.
 	</p>
 </section>
+{/if}
 
 <style>
 	.mcp {
 		margin: 1rem 0 2rem;
 	}
-	.demo {
-		margin: 0 0 1rem;
-	}
-	.demo img {
-		display: block;
-		max-width: 100%;
-		height: auto;
-		border: 1px solid var(--base-300, #cbd5e1);
-		border-radius: 0.5rem;
-	}
-	figcaption,
 	.how-to {
 		font-size: 0.8125rem;
 		color: var(--base-content-muted, #64748b);
@@ -107,7 +83,7 @@
 		text-decoration: underline;
 	}
 	.intro {
-		margin: 0.5rem 0 0.75rem;
+		margin: 0 0 0.75rem;
 	}
 	.tabs {
 		display: grid;

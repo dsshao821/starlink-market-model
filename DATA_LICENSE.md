@@ -8,7 +8,6 @@ The county scores use Speedtest® by Ookla® Global Fixed and Mobile Network Per
 
 - `site/sources/counties/county_score.csv` (committed; feeds the site)
 - `site/sources/meta/sensitivity.csv`, `site/sources/meta/sensitivity_top.csv` and `docs/tier-map.svg` (weekend 8; recomputed scores, ranks and tiers from `county_score.csv`)
-- `site/components/mcpExamples.json` (the homepage's precomputed MCP answers, which quote scores, ranks and tiers)
 - the scores, ranks, tiers and tables published on the site
 - `data/processed/ookla_county.parquet` and the `county_score_v1` table, if you build them locally with the pipeline
 

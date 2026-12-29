@@ -1,6 +1,8 @@
 .env
 .venv/
 __pycache__/
+# written by make site-examples before each site build (smm.site_examples)
+site/components/mcpExamples.json
 *.duckdb
 *.duckdb.wal
 data/raw/**/*.csv
