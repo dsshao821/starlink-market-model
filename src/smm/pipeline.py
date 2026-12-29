@@ -243,7 +243,7 @@ class Runner:
         seconds = round(time.monotonic() - start, 1)
         ok = code == 0
         self.log.append({"step": label, "status": "ok" if ok else f"failed (exit {code})", "seconds": seconds,
-                         **({} if ok else {"tail": tail})})
+                         "free_gb": free_gb(), **({} if ok else {"tail": tail})})
         if not ok and required:
             raise PipelineError(f"Step {label} failed (exit {code}). Last lines:\n" + "\n".join(tail))
         return ok
@@ -257,8 +257,13 @@ class Runner:
             self.log.append({"step": label, "status": "failed", "seconds": round(time.monotonic() - start, 1)})
             raise
         self.log.append({"step": label, "status": "skipped (dry run)" if self.dry else "ok",
-                         "seconds": round(time.monotonic() - start, 1)})
+                         "seconds": round(time.monotonic() - start, 1), "free_gb": free_gb()})
         return result
+
+
+def free_gb(path: Path = ROOT) -> float:
+    """Free disk where the build runs, in GB, to show how close a run came to filling the runner."""
+    return round(shutil.disk_usage(path).free / 1e9, 1)
 
 
 def celestrak_latest(dest: Path = CELESTRAK_DIR, root: Path = ROOT) -> str:
@@ -426,8 +431,11 @@ def report_markdown(m: dict) -> str:
     checks = m.get("checks") or {}
     if checks:
         lines += ["### Tests and eval", ""] + [f"- {k}: {v}" for k, v in checks.items()] + [""]
-    lines += ["### Steps", "", "| Step | Result | Seconds |", "| --- | --- | ---: |"]
-    lines += [f"| {s['step']} | {s['status']} | {s['seconds']:g} |" for s in m.get("steps", [])]
+    lines += ["### Steps", "", "| Step | Result | Seconds | Free disk (GB) |", "| --- | --- | ---: | ---: |"]
+    lines += [f"| {s['step']} | {s['status']} | {s['seconds']:g} | {s.get('free_gb', '')} |" for s in m.get("steps", [])]
+    free = [s["free_gb"] for s in m.get("steps", []) if s.get("free_gb") is not None]
+    if free:
+        lines += ["", f"Least free disk during the run: {min(free):g} GB (at the start: {m.get('free_gb_start', '?')} GB)."]
     lines += ["", "### Inputs", "", "| File | MB | sha256 |", "| --- | ---: | --- |"]
     lines += [f"| {i['name']} | {i['bytes'] / 1e6:,.1f} | `{i['sha256'][:12]}` |" for i in m.get("inputs", [])]
     if m.get("outputs"):
@@ -464,7 +472,8 @@ def run_release(rel: Release, env: dict, builds: Path | None = None, work_root: 
                 "pipeline_version": PIPELINE_VERSION, "sources": rel.sources(), "capacity_states": states,
                 "git_sha": git_sha(), "code_version": code_version(),
                 "built_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-                "previous_build": (previous or {}).get("built_at"), "steps": steps, "findings": []}
+                "previous_build": (previous or {}).get("built_at"), "free_gb_start": free_gb(), "steps": steps,
+                "findings": []}
     try:
         if not (env.get("FCC_USERNAME") and env.get("FCC_API_TOKEN")):
             raise PipelineError("Set FCC_USERNAME and FCC_API_TOKEN (in .env locally, as repository secrets in CI).")

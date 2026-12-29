@@ -495,7 +495,7 @@ def test_the_latest_release_runs_capacity_export_and_checks(faked_steps, tmp_pat
     monkeypatch.setattr(pipeline, "unzip_locations", lambda *a: None)
     rel = pipeline.resolve_release("latest", config(), {"fcc": "2026-12-31", "acs": 2025, "ookla": (2026, 4)})
     m = pipeline.run_release(rel, dict(ENV), work_root=tmp_path / "build", checks=True)
-    assert m["status"] == "built" and m["capacity_states"] == ["WA", "GA"]
+    assert m["status"] == "built" and m["capacity_states"] == [s.upper() for s in config()["capacity"]["states"]]
     assert m["sources"]["celestrak_snapshot"] == "2026-12-28"
     for step in ("fetch_raw fcc", "fetch_raw bead", "locations", "capacity", "export_site", "sensitivity --write",
                  "freshness --write", "pytest", "mcp_eval"):
