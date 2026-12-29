@@ -71,16 +71,20 @@ def resolve_paths(spec: dict, cfg: dict, raw_fcc: Path = RAW_FCC, root: Path = R
     return out
 
 
-def _reader(fmt: str, files: list[Path]) -> str:
+def _reader(fmt: str, files: list[Path], typed: bool = False) -> str:
+    """A DuckDB table function over the files. CSVs are read as text (typed=True infers types from a sample,
+    for the fingerprint only) with the quote and escape set, because the FCC quotes only some fields and
+    sniffing a sample can miss a quote that first shows up deep in a file (as smm.locations does)."""
     paths = ", ".join("'" + str(f).replace("'", "''") + "'" for f in files)
     if fmt == "parquet":
         return f"read_parquet([{paths}], union_by_name = true)"
-    return f"read_csv([{paths}], union_by_name = true, header = true, sample_size = 20480)"
+    types = "sample_size = 20480" if typed else "all_varchar = true"
+    return f"read_csv([{paths}], union_by_name = true, header = true, quote = '\"', escape = '\"', {types})"
 
 
 def fingerprint(con: duckdb.DuckDBPyConnection, fmt: str, files: list[Path], count_rows: bool = True) -> dict:
-    """Columns with their inferred types, the row count and the files' total size."""
-    cols = con.execute(f"DESCRIBE SELECT * FROM {_reader(fmt, files)}").fetchall()
+    """Columns with the types inferred from a sample, the row count and the files' total size."""
+    cols = con.execute(f"DESCRIBE SELECT * FROM {_reader(fmt, files, typed=True)}").fetchall()
     fp = {"columns": [[c[0], c[1]] for c in cols], "files": len(files),
           "bytes": sum(f.stat().st_size for f in files)}
     if count_rows:

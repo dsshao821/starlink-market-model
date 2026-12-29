@@ -282,6 +282,16 @@ def test_a_short_or_missing_file_is_an_error(tmp_path):
     assert all(f["level"] == "error" for f in findings)
 
 
+def test_a_quote_deep_in_a_file_is_read(tmp_path):
+    rows = ["provider_id,brand_name,technology"] + [f"{i},Plain Net,10" for i in range(30000)]
+    rows.append('5,"Fusion Cloud Services, Inc.",61')
+    f = tmp_path / "loc.csv"
+    f.write_text("\n".join(rows) + "\n")
+    spec = {"path": str(f), "format": "csv", "required": ["brand_name"], "values": {"technology": ["61"]}}
+    findings, fp = contracts.check_source("loc", spec, config(), [f], duckdb.connect())
+    assert findings == [] and fp["rows"] == 30001
+
+
 def test_schema_drift_against_the_previous_release(tmp_path):
     raw = tmp_path / "fcc"
     copy_fixtures(raw)
