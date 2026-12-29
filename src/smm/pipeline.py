@@ -434,8 +434,12 @@ def report_markdown(m: dict) -> str:
     lines += ["### Steps", "", "| Step | Result | Seconds | Free disk (GB) |", "| --- | --- | ---: | ---: |"]
     lines += [f"| {s['step']} | {s['status']} | {s['seconds']:g} | {s.get('free_gb', '')} |" for s in m.get("steps", [])]
     free = [s["free_gb"] for s in m.get("steps", []) if s.get("free_gb") is not None]
-    if free:
-        lines += ["", f"Least free disk during the run: {min(free):g} GB (at the start: {m.get('free_gb_start', '?')} GB)."]
+    disk = f"Free disk at the start: {m.get('free_gb_start', '?')} GB"
+    disk += f"; least during the run: {min(free):g} GB." if free else "."
+    raw = sum(fp.get("bytes", 0) for fp in (m.get("fingerprints") or {}).values())
+    if raw:
+        disk += f" Raw files checked against the contracts (unzipped): {raw / 1e9:,.1f} GB."
+    lines += ["", disk]
     lines += ["", "### Inputs", "", "| File | MB | sha256 |", "| --- | ---: | --- |"]
     lines += [f"| {i['name']} | {i['bytes'] / 1e6:,.1f} | `{i['sha256'][:12]}` |" for i in m.get("inputs", [])]
     if m.get("outputs"):
