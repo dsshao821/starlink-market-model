@@ -111,10 +111,10 @@ contracts are for, and the alert says which release broke which column.
 ## Disk, time and cost
 
 - GitHub-hosted runners are free for public repositories. A run first deletes preinstalled toolchains the
-  build doesn't need, which leaves well over 40 GB. With `--lean` the location ZIPs are deleted once unzipped
+  build doesn't need, which left 112 GB free on the first real runs (December 2026). With `--lean` the location ZIPs are deleted once unzipped
   and the location CSVs once `smm.locations` has written its parquet, so the peak is the unzipped location
-  files of the capacity states. Adding a large state to `capacity.states` (California's fixed wireless files
-  are the biggest) still fits.
+  files of the capacity states. WA and GA download as 0.6 GB of ZIPs; California adds about 1 GB zipped and
+  9 GB unzipped, so all three together stay far under the free space.
 - Releases build one at a time (`max-parallel: 1`) because they share one FCC API token, and the downloader
   already waits between calls. A job's limit is set to 5.5 hours.
 
