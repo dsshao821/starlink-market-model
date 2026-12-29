@@ -468,10 +468,10 @@ def run_release(rel: Release, env: dict, builds: Path | None = None, work_root: 
     try:
         if not (env.get("FCC_USERNAME") and env.get("FCC_API_TOKEN")):
             raise PipelineError("Set FCC_USERNAME and FCC_API_TOKEN (in .env locally, as repository secrets in CI).")
-        if not env.get("CENSUS_API_KEY"):
-            manifest["findings"].append({"source": "acs", "level": contracts.WARNING, "kind": "credentials",
-                                         "message": "No CENSUS_API_KEY: ACS was fetched without a key, which the "
-                                                    "Census API limits per day. Add the repository secret."})
+        if not env.get("CENSUS_API_KEY") and not dry:   # the Census API refuses calls without a key
+            raise PipelineError("Set CENSUS_API_KEY (in .env locally; as a repository secret for the rebuild "
+                                "workflow: Settings > Secrets and variables > Actions). The Census API answers "
+                                "nothing without one.")
         if dry:   # a plan: list what the FCC has for this release, download and build nothing
             lister = Runner(step_env, steps)
             lister.module("fetch_summaries", "--list")

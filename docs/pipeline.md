@@ -32,6 +32,9 @@ flowchart LR
 | Actions > rebuild > Run workflow | `latest`, `config` (the committed release again) or none, plus any older releases listed under `backfill` | Partitions on `data-builds`; a pull request for `latest` only |
 | A pull request that changes the pipeline | `config`, as a reproducibility check | A comment on the pull request; nothing is published |
 
+The workflow needs three repository secrets: `FCC_USERNAME` and `FCC_API_TOKEN` (the FCC's public data API) and
+`CENSUS_API_KEY` (the Census API answers nothing without a key). A run checks for them before downloading anything.
+
 Locally: `make pipeline-plan RELEASE=latest` lists the files the FCC has for a release, `make pipeline` rebuilds the
 committed release into `build/`, and `make backfill RELEASE=2025-12-31` builds one older release.
 

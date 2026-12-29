@@ -40,7 +40,7 @@ def check_labels(client: httpx.Client, year: int) -> None:
 
 
 def fetch(client: httpx.Client, year: int, key: str) -> list[list[str]]:
-    params = {"get": "NAME," + ",".join(VARIABLES), "for": "county:*", **({"key": key} if key else {})}
+    params = {"get": "NAME," + ",".join(VARIABLES), "for": "county:*", "key": key}
     r = client.get(BASE.format(year=year), params=params)
     r.raise_for_status()
     return r.json()
@@ -52,7 +52,7 @@ def fetch_ct_towns(client: httpx.Client, year: int, key: str) -> list[list[str]]
         "get": "NAME," + ",".join(VARIABLES),
         "for": "county subdivision:*",
         "in": "state:09 county:*",
-        **({"key": key} if key else {}),
+        "key": key,
     }
     r = client.get(BASE.format(year=year), params=params)
     r.raise_for_status()
@@ -155,9 +155,8 @@ def main(argv: list[str] | None = None) -> None:
                     help="pull competition.pre_starlink_acs_vintage instead (for the conversion-target flag)")
     args = ap.parse_args(argv)
     key = os.environ.get("CENSUS_API_KEY")
-    if not key:   # the Census API answers a few hundred calls a day without a key; this needs three
-        print("WARNING: no CENSUS_API_KEY (in .env, or as a repository secret for the rebuild workflow); "
-              "asking the Census API without one")
+    if not key:
+        sys.exit("Set CENSUS_API_KEY in .env (see .env.example)")
     cfg = config()
     if args.pre_starlink:
         year, out = int(cfg["competition"]["pre_starlink_acs_vintage"]), PROCESSED / "acs_county_pre_starlink.parquet"

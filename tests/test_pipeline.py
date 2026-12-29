@@ -508,9 +508,12 @@ def test_credentials_are_checked_first(faked_steps, tmp_path):
     rel = pipeline.resolve_release("2025-12-31", config())
     with pytest.raises(pipeline.PipelineError, match="Set FCC_USERNAME"):
         pipeline.run_release(rel, {}, work_root=tmp_path / "build")
+    no_census = {k: v for k, v in ENV.items() if k != "CENSUS_API_KEY"}
+    with pytest.raises(pipeline.PipelineError, match="Set CENSUS_API_KEY"):
+        pipeline.run_release(rel, no_census, work_root=tmp_path / "build")
     assert faked_steps == []
-    m = pipeline.run_release(rel, {k: v for k, v in ENV.items() if k != "CENSUS_API_KEY"}, work_root=tmp_path / "build")
-    assert m["status"] == "built" and [f["kind"] for f in m["findings"]] == ["credentials"]
+    plan = pipeline.run_release(rel, no_census, work_root=tmp_path / "build", dry=True)   # a plan needs no key
+    assert plan["status"] == "planned"
 
 
 def test_a_plan_downloads_and_builds_nothing(faked_steps, tmp_path):
