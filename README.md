@@ -69,21 +69,38 @@ make freshness                # is the committed build on the newest FCC, ACS an
 make rebuild                  # after a new release: every step above from acs to eval, plus the badge
 ```
 
-Weekend 7 adds the capacity model for Washington and Georgia. It needs the FCC location files and the BEAD award
+Weekend 7 adds the capacity model for Washington and Georgia, and California followed (the states are
+`capacity.states` in `config/weights.yaml`). It needs the FCC location files and the BEAD award
 files, which `make fetch-raw` downloads (the FCC part needs `FCC_USERNAME` and `FCC_API_TOKEN` in `.env`, the same
 values as the GitHub secrets; `data/raw/fcc/README.md` and `data/raw/bead/README.md` have the by-hand way):
 
 ```bash
-make fetch-raw                # FCC location files for WA and GA, every fixed technology, and the BEAD award files
+make fetch-raw                # FCC location files for each capacity state, every fixed technology, and the BEAD files
 make fcc-locations            # FCC location files -> one row per home, per state
 make bead-profile             # check the BEAD files' columns, then
-make bead                     # BEAD awards in WA and GA
+make bead                     # BEAD awards in the capacity states
 make celestrak-latest         # copy the newest shell counts from the celestrak-snapshots branch
 make capacity                 # hexes, the Hold tier and the window-closing flag
 make capacity-check           # location vs county checks, Hold by state, the comparison with Starlink's prices
 make site-data                # now also writes site/sources/counties/hex_capacity.csv
 make territory-list STATE=WA TIER=Push   # a CRM-shaped territory list as CSV (also REGION=, LEVEL=hex)
 ```
+
+**Adding a state** is a config change: add its code to `capacity.states`, then fetch and load only that state
+(files already downloaded are skipped) and rerun the steps after it. For California:
+
+```bash
+uv run --env-file .env python -m smm.fetch_raw fcc --list   # file names and row counts, nothing downloaded
+make fetch-fcc                                              # downloads only what's missing (CA)
+uv run python -m smm.locations --state CA                   # writes data/processed/locations_ca.parquet
+make bead capacity capacity-check site-data sensitivity tier-map test eval
+```
+
+California's files are about three times Washington's (roughly 10 to 12 million locations, with a row per provider
+and technology at each). Plan on a few GB of ZIPs, several times that unzipped and a few GB of DuckDB scratch space
+in `.tmp/`; once `locations_ca.parquet` exists, the unzipped CSVs in `data/raw/fcc/locations/CA/` can be deleted.
+A test checks that the committed build covers every state in `capacity.states`, so CI fails until the rebuilt site
+data is committed.
 
 ### Site
 

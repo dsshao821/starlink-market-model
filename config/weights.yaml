@@ -121,7 +121,8 @@ capacity:
   # Weekend 7: the capacity check on Starlink-cell-sized hexes (smm.locations, smm.bead, smm.capacity).
   # Cell capacity isn't public. Every number in this section is an ASSUMPTION to vary, not a fact:
   # the MCP what_if tool and `make capacity-check` show how the Hold tier moves when you change them.
-  states: ["WA", "GA"]            # location files are large, so the hex check runs for a few states only
+  states: ["WA", "GA", "CA"]      # location files are large, so the hex check runs for a few states only.
+                                  # Adding a state: add it here; `make fetch-fcc` gets its files (smm.fetch_raw.STATE_FIPS)
   h3_resolution: 5                # ~253 km2, the plan's guess at a Starlink cell. Hasan (arXiv 2611.34050)
                                   # found Starlink's prices uniform within res-6 cells (~36 km2); 6 also works:
                                   # the ceiling below is scaled by hex area, so it stays per res-5 cell.
@@ -185,3 +186,6 @@ validation:
   bead_spacex_constrained_dec_2026:
     WA: {locations: 28339, max_only_or_surcharge: 0.753, constrained: 0.788}
     GA: {locations: 12844, max_only_or_surcharge: 0.406, constrained: 0.722}
+    # CA isn't in the paper's Table 1, which lists only the ten states with the most constrained Starlink BEAD
+    # locations (the tenth, Alaska, has 5,313); CA falls in its "Other 34 states and DC" row. So there is no
+    # CA comparison, only that CA has fewer than 5,313 constrained locations.

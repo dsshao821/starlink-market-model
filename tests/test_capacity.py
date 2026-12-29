@@ -120,6 +120,37 @@ def test_locations_read_a_quoted_name_that_first_appears_late_in_a_file(tmp_path
     assert s["residential"] == 30_001
 
 
+def test_a_california_folder_builds_like_any_other_state(tmp_path):
+    """Adding a state is config only: the loader keeps that state's rows and reads its folder."""
+    cfg = world.make_config(tmp_path)
+    folder = tmp_path / "ca" / "CA"
+    folder.mkdir(parents=True)
+    head = ",".join(locations.REQUIRED)
+    rows = ["1,Starlink,{loc},61,100,20,1,R,CA,060370000000000,8829a1d74bfffff",     # Los Angeles County
+            "2,Cable Co,{loc},40,1000,35,1,R,CA,060370000000000,8829a1d74bfffff"]
+    with open(folder / "bdc_06_Mixed_fixed_broadband_J26_10dec2026.csv", "w") as fh:
+        fh.write(head + "\n")
+        for i in range(10):
+            fh.write(rows[0].format(loc=i) + "\n")
+            if i < 4:
+                fh.write(rows[1].format(loc=i) + "\n")
+        fh.write("1,Starlink,99,61,100,20,1,R,NV,320030000000000,8829a1d74bfffff\n")   # another state's row
+    s = locations.build_state("CA", cfg, root=tmp_path / "ca", out_dir=tmp_path)
+    assert (s["locations"], s["residential"], s["served_100_20"], s["starlink_listed"]) == (10, 10, 4, 10)
+    assert (tmp_path / "locations_ca.parquet").exists()
+
+
+def test_committed_build_covers_every_capacity_state():
+    """config's capacity.states and the committed site data must agree: change one, rebuild the other."""
+    import csv as _csv
+    from smm.paths import ROOT, config
+    info = next(_csv.DictReader(open(ROOT / "site" / "sources" / "meta" / "build_info.csv")))
+    want = [s.upper() for s in config()["capacity"]["states"]]
+    assert info["capacity_states"].split() == want, (
+        f"capacity.states is {want} but the committed build covers {info['capacity_states']!r}. Run the capacity "
+        "steps for the new state (README, Capacity model) and commit site/sources/.")
+
+
 def test_missing_location_folder_says_where_to_download(tmp_path):
     with pytest.raises(SystemExit, match="data/raw/fcc/README.md"):
         locations.state_files("WA", tmp_path)

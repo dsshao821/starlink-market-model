@@ -153,8 +153,12 @@ def main() -> int:
         print(f"{st}: Starlink BEAD award locations in hexes over the ceiling: {pct(b['spacex_share'])} "
               f"({b['spacex_in_hold']:,} of {b['spacex_awards']:,} found in the FCC files"
               + (f"; {bead_meta.get('spacex', 0):,} in the award list" if bead_meta else "") + ").")
-        print(f"  Paper, December: Max-only or surcharge {pct(r.get('max_only_or_surcharge'))}, any constraint "
-              f"{pct(r.get('constrained'))} of {r.get('locations', 0):,} locations.")
+        if r:
+            print(f"  Paper, December: Max-only or surcharge {pct(r.get('max_only_or_surcharge'))}, any constraint "
+                  f"{pct(r.get('constrained'))} of {r.get('locations', 0):,} locations.")
+        else:
+            print(f"  Paper: no figures for {st}. Its state table lists the ten states with the most constrained "
+                  f"Starlink BEAD locations; {st} is in the 'other states' row, so it has fewer than the tenth.")
         print(f"  Base rate: {pct(b['unserved_share'])} of all unserved homes are in hexes over the ceiling.")
 
     print("\n== 4. Sensitivity: Starlink BEAD awards in hexes over the ceiling, and Hold counties ==")
