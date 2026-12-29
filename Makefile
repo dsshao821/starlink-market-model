@@ -1,4 +1,4 @@
-.PHONY: sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site site-examples mcp eval test
+.PHONY: sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
 
 acs:
 	uv run --env-file .env python -m smm.ingest_acs
@@ -92,6 +92,7 @@ site-sample:
 
 # The homepage's MCP examples: asks the real MCP server a few questions on the site data and writes
 # site/components/mcpExamples.json (git-ignored). site-dev and site run it, so the answers always match the data.
+.PHONY: site-examples
 site-examples:
 	uv run python -m smm.site_examples
 
