@@ -348,11 +348,21 @@ at 75% and 41%. The base rates matter here: hexes over the ceiling hold 62% of a
 likely. Both put Washington higher, but that is a comparison of two state totals, not of places. Hold is
 very sensitive to the assumed capacity: at 228 subscribers per cell it covers 26 counties, at 57 it covers 86. 140
 counties are window closing: BEAD will bring fiber, cable or fixed wireless to a quarter or more of their unserved
-homes. Tiers now: Push 624, Grow 976, Hold 67, Low priority 1,553.
+homes (this count was too high; see the 29 December fix below). Tiers now: Push 624, Grow 976, Hold 67, Low
+priority 1,553.
 
 **California joins the capacity check (28 December 2026).** 272 of California's 1,406 hexes are over the ceiling and
 hold 73% of its unserved homes, so 20 of its 58 counties are Hold, including Los Angeles, Orange, Riverside, San
 Diego and San Bernardino. Tiers now: Push 608, Grow 972, Hold 87, Low priority 1,553.
+
+**The BEAD share could pass 100% (fixed 29 December 2026).** Window closing divided every terrestrial BEAD award in
+a county by the homes the June 2026 FCC map lists without terrestrial 100/20, so Spokane read 142% and 77 of 253
+counties passed 100%. States set BEAD eligibility on earlier maps and their own challenge processes, and the June
+2026 map already lists terrestrial 100/20 at many awarded homes: 31% in Washington (36,819 of 117,938), 49% in
+Georgia (50,001 of 101,044) and 72% in California (138,939 of 192,363). Now only awards at homes the map lists as
+unserved count, a share over 100% stops the build, and window closing drops from 183 counties to 141. It isn't in the
+score, so no tier moved. The 55% overall is worth a look of its own: some awarded homes may have been built out since
+eligibility was set, and some may be listed as served by service BEAD doesn't count.
 
 ## Attribution
 
