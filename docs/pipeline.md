@@ -60,12 +60,17 @@ The finished partition goes to the `data-builds` branch as `releases/release=<as
 
 ## Idempotency
 
-Before building, the run hashes its inputs (every downloaded file), the effective settings and the code (git
+Before building, the run hashes its inputs (every downloaded file, and the CelesTrak shell counts when the
+capacity model runs), the effective settings and the code (git
 tree hashes of `src/`, `sql/` and `config/`). When that key matches the published partition's, the run stops
 with status `unchanged`; `force` rebuilds it. Publishing replaces the partition folder whole in one commit, so
 a rerun never leaves files from two builds side by side, and git history keeps every earlier build. Output
 content hashes are taken over the rows in a fixed order, so the same data hashes the same whichever run wrote
 it.
+
+A `latest` build is never skipped while `config/weights.yaml` on main doesn't name its releases, so a pull
+request that failed to open, or was closed, is proposed again by the next run. If one is still open, the new
+build is added to it as a comment naming the new branch.
 
 A newer ACS or Ookla release with the same FCC release rebuilds that FCC release's partition in place: the
 manifest records which ACS and Ookla it used.
@@ -106,7 +111,8 @@ Older FCC releases build the county layer only: score, tiers, competitors and pr
 the releases that were out on each as-of date (ACS vintage Y comes out in December of Y+1; Ookla is the
 quarter the date falls in). The capacity model is left out because there is no CelesTrak snapshot from those
 dates and BEAD awards came later. Older FCC releases may also have different columns: that is what the
-contracts are for, and the alert says which release broke which column.
+contracts are for, and the alert says which release broke which column. A backfill of a release that is already
+published with the capacity model stops with an error instead of replacing it.
 
 ## Disk, time and cost
 

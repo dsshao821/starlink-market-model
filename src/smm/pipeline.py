@@ -85,6 +85,18 @@ class PipelineError(Exception):
     """The run stopped; the message says where and why."""
 
 
+SECRETS = ("CENSUS_API_KEY", "FCC_API_TOKEN", "FCC_USERNAME")
+
+
+def redact(text: str, env: dict) -> str:
+    """text without the credentials in env or any key= in a URL. Reports, issues and pull request comments
+    are public, and GitHub only masks secrets in run logs."""
+    for name in SECRETS:
+        if env.get(name):
+            text = text.replace(env[name], "***")
+    return re.sub(r"([?&](?:key|token|hash_value)=)[^&\s'\"]+", r"\1***", text)
+
+
 # ---------------------------------------------------------------- releases
 
 @dataclasses.dataclass
@@ -238,7 +250,7 @@ class Runner:
         assert proc.stdout
         for line in proc.stdout:
             print(line, end="", flush=True)
-            tail = (tail + [line.rstrip()])[-25:]
+            tail = (tail + [redact(line.rstrip(), self.env)])[-25:]
         code = proc.wait()
         seconds = round(time.monotonic() - start, 1)
         ok = code == 0
@@ -282,7 +294,7 @@ def celestrak_latest(dest: Path = CELESTRAK_DIR, root: Path = ROOT) -> str:
     return last.split(",", 1)[0]
 
 
-def collect_inputs(raw_fcc: Path, cfg: dict) -> list[dict]:
+def collect_inputs(raw_fcc: Path, cfg: dict, capacity: bool = False) -> list[dict]:
     """Every raw file the build reads, with its size and hash (ZIPs as downloaded; they are unzipped later)."""
     files = [p for p in sorted(raw_fcc.rglob("*")) if p.is_file() and p.suffix in (".csv", ".zip", ".parquet")
              and not (p.suffix == ".csv" and "locations" in p.relative_to(raw_fcc).parts)]
@@ -291,6 +303,8 @@ def collect_inputs(raw_fcc: Path, cfg: dict) -> list[dict]:
     bead = ROOT / "data" / "raw" / "bead"
     files += [ookla] if ookla.exists() else []
     files += sorted(bead.glob("*.parquet")) if bead.is_dir() else []
+    shells = ROOT / cfg["capacity"]["latitude"]["shells_file"]
+    files += [shells] if capacity and shells.exists() else []
     out = []
     for p in files:
         name = str(p.relative_to(raw_fcc.parent.parent)) if p.is_relative_to(raw_fcc.parent.parent) else \
@@ -487,6 +501,10 @@ def run_release(rel: Release, env: dict, builds: Path | None = None, work_root: 
             raise PipelineError("Set CENSUS_API_KEY (in .env locally; as a repository secret for the rebuild "
                                 "workflow: Settings > Secrets and variables > Actions). The Census API answers "
                                 "nothing without one.")
+        if not rel.capacity and previous and previous.get("release") == rel.fcc_as_of \
+                and previous.get("capacity_states"):
+            raise PipelineError(f"Release {rel.fcc_as_of} is already published with the capacity model, and a "
+                                "backfill would replace it with the county layer only. Leave it out of the backfill.")
         if dry:   # a plan: list what the FCC has for this release, download and build nothing
             lister = Runner(step_env, steps)
             lister.module("fetch_summaries", "--list")
@@ -505,10 +523,12 @@ def run_release(rel: Release, env: dict, builds: Path | None = None, work_root: 
             manifest["sources"]["bead_version"] = cfg["bead"]["download"]["version"]
 
         # 2. what came in, and whether it's already built
-        manifest["inputs"] = run.call("hash inputs", collect_inputs, raw_fcc, cfg) or []
+        manifest["inputs"] = run.call("hash inputs", collect_inputs, raw_fcc, cfg, bool(states)) or []
         manifest["input_key"] = input_key(manifest["inputs"], cfg, manifest["code_version"])
+        # a latest build main doesn't name yet is built again, so its pull request is proposed again
+        unmerged = rel.mode == "latest" and deep_merge(base_cfg, rel.overlay()) != base_cfg
         if previous and previous.get("release") == rel.fcc_as_of and previous.get("input_key") == \
-                manifest["input_key"] and previous.get("status") == "built" and not force:
+                manifest["input_key"] and previous.get("status") == "built" and not (force or unmerged):
             manifest["status"] = "unchanged"
             print(f"\nRelease {rel.fcc_as_of}: inputs, settings and code match the published build "
                   f"({previous.get('built_at')}); nothing to do. --force rebuilds it.")
@@ -578,10 +598,10 @@ def run_release(rel: Release, env: dict, builds: Path | None = None, work_root: 
             detail = "".join(traceback.format_exception(e)[-6:]) if not isinstance(e, SystemExit) else str(e)
             e = PipelineError(f"Stopped after step {where} with {type(e).__name__}:\n{detail}")
         manifest["status"] = "failed"
-        manifest["error"] = str(e)
+        manifest["error"] = redact(str(e), env)
         finish(manifest, out, publish=False)
         write_alert(manifest, work_root)
-        raise e
+        raise PipelineError(manifest["error"]) from None
 
 
 def publishable(processed: Path, out: Path, states: list[str]) -> tuple[list[dict], dict]:

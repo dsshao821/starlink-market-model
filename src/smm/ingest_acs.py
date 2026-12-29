@@ -33,12 +33,18 @@ RETRY_WAITS = (10, 30)   # seconds before the second and third tries
 
 def get(client: httpx.Client, url: str, waits=RETRY_WAITS, **kw) -> httpx.Response:
     """GET with two retries on a timeout, a dropped connection or a 5xx. The Census API can take over a
-    minute to answer the all-counties query, and sometimes doesn't answer at all."""
+    minute to answer the all-counties query, and sometimes doesn't answer at all.
+
+    An error status is raised without the query string, which holds the API key: the pipeline copies a failed
+    step's last lines into reports, issues and pull request comments."""
     for attempt in range(len(waits) + 1):
         try:
             r = client.get(url, **kw)
             if r.status_code < 500 or attempt == len(waits):
-                r.raise_for_status()
+                if not r.is_success:
+                    raise httpx.HTTPStatusError(
+                        f"Census API answered HTTP {r.status_code} for {r.request.url.copy_with(query=None)}",
+                        request=r.request, response=r)
                 return r
             print(f"  Census API answered HTTP {r.status_code}; trying again in {waits[attempt]} s")
         except (httpx.TimeoutException, httpx.TransportError) as e:

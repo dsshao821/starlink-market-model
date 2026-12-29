@@ -403,7 +403,8 @@ def faked_steps(monkeypatch, tmp_path):
     # keep the ookla and bead inputs out of the hash: they're shared folders on a real machine
     real_collect = pipeline.collect_inputs
     monkeypatch.setattr(pipeline, "collect_inputs",
-                        lambda raw_fcc, cfg: [i for i in real_collect(raw_fcc, cfg) if i["name"].startswith("raw/")])
+                        lambda raw_fcc, cfg, capacity=False: [i for i in real_collect(raw_fcc, cfg, capacity)
+                                                              if i["name"].startswith("raw/")])
     return ran
 
 
@@ -559,3 +560,77 @@ def test_acs_retries_a_census_timeout():
     with pytest.raises(httpx.ReadTimeout):
         ingest_acs.get(httpx.Client(transport=httpx.MockTransport(
             lambda r: (_ for _ in ()).throw(httpx.ReadTimeout("slow", request=r)))), "https://x", waits=(0,))
+
+
+# ---------------------------------------------------------------- review fixes
+
+@pytest.mark.parametrize("status", [302, 400, 503])
+def test_a_census_error_never_shows_the_key(status):
+    from smm import ingest_acs
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(status, headers={"location": "/x"})))
+    with pytest.raises(httpx.HTTPStatusError) as e:
+        ingest_acs.get(client, "https://api.census.gov/data/2024/acs/acs5", waits=(), params={"key": "SECRET123"})
+    assert str(status) in str(e.value) and "SECRET123" not in str(e.value)
+
+
+def test_reports_and_alerts_redact_credentials(faked_steps, tmp_path, monkeypatch):
+    def boom(cfg):
+        raise RuntimeError("token tok-123456 at https://x/y?for=a&key=other-key")
+    monkeypatch.setattr(pipeline, "fetch_ookla", boom)
+    rel = pipeline.resolve_release("2025-12-31", config())
+    with pytest.raises(pipeline.PipelineError) as e:
+        pipeline.run_release(rel, {**ENV, "FCC_API_TOKEN": "tok-123456"}, work_root=tmp_path / "build")
+    out = tmp_path / "build" / rel.key / "out"
+    for text in (str(e.value), (tmp_path / "build" / "alert.md").read_text(), (out / "report.md").read_text(),
+                 (out / "manifest.json").read_text()):
+        assert "tok-123456" not in text and "other-key" not in text and "key=***" in text
+
+
+def test_a_step_tail_is_redacted():
+    log = []
+    run = pipeline.Runner({**os.environ, "CENSUS_API_KEY": "SECRET123"}, log)
+    run.command("leak", [sys.executable, "-c", "print('SECRET123'); raise SystemExit(1)"], required=False)
+    assert log[0]["tail"] == ["***"]
+
+
+def test_an_unmerged_latest_build_is_built_again(faked_steps, tmp_path, monkeypatch):
+    weights, builds = tmp_path / "weights.yaml", tmp_path / "builds"
+    weights.write_text(CONFIG.read_text())
+    monkeypatch.setattr(pipeline, "CONFIG", weights)
+    monkeypatch.setattr(pipeline, "unzip_locations", lambda *a: None)
+    rel = pipeline.resolve_release("latest", config(), {"fcc": "2026-12-31", "acs": 2025, "ookla": (2026, 4)})
+    pipeline.run_release(rel, dict(ENV), builds=builds, work_root=tmp_path / "build")
+    pipeline.place_partition(tmp_path / "build" / rel.key / "out", builds)
+    merged = weights.read_text()
+    weights.write_text(CONFIG.read_text())   # main still names the old release
+    again = pipeline.run_release(rel, dict(ENV), builds=builds, work_root=tmp_path / "build")
+    assert again["status"] == "built"
+    weights.write_text(merged)
+    after = pipeline.run_release(rel, dict(ENV), builds=builds, work_root=tmp_path / "build")
+    assert after["status"] == "unchanged"
+
+
+def test_a_backfill_does_not_replace_a_capacity_build(faked_steps, tmp_path):
+    builds = tmp_path / "builds"
+    rel = pipeline.resolve_release("2025-12-31", config())
+    published = builds / "releases" / rel.key
+    published.mkdir(parents=True)
+    (published / "manifest.json").write_text(json.dumps({"release": rel.fcc_as_of, "capacity_states": ["WA"]}))
+    with pytest.raises(pipeline.PipelineError, match="already published with the capacity model"):
+        pipeline.run_release(rel, dict(ENV), builds=builds, work_root=tmp_path / "build", force=True)
+    assert faked_steps == []
+
+
+def test_celestrak_counts_are_part_of_the_input_key(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "ROOT", tmp_path)
+    cfg = config()
+    shells = tmp_path / cfg["capacity"]["latitude"]["shells_file"]
+    shells.parent.mkdir(parents=True)
+    raw = tmp_path / "work" / "raw" / "fcc"
+    raw.mkdir(parents=True)
+    keys = []
+    for counts in ("1", "2"):
+        shells.write_text(counts)
+        keys.append(pipeline.input_key(pipeline.collect_inputs(raw, cfg, True), cfg, "code1"))
+    assert keys[0] != keys[1]
+    assert pipeline.collect_inputs(raw, cfg) == []
