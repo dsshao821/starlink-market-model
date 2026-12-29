@@ -226,7 +226,7 @@ def test_low_priority_text_names_the_rule_it_missed(m):
 
 
 def test_freshness_reports_the_fcc_date(m):
-    assert m.data_freshness()["sources"][0]["as_of"] == "2026-06-30"
+    assert m.data_freshness()["sources"][0]["as_of"] == m.info["fcc_as_of"]
 
 
 def test_eval_path_selector():

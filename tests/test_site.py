@@ -67,7 +67,8 @@ def test_export_files(tmp_path):
 
     meta = list(csv.DictReader(open(out / "m.csv")))[0]
     assert meta["built_on"] == "2026-12-13" and meta["counties"] == "10" and meta["scored"] == "9"
-    assert meta["acs_vintage"] == "2020-2024 5-year" and meta["ookla_quarter"] == "2026 Q3"
+    acs, ookla = config()["acs"]["vintage"], config()["ookla"]
+    assert meta["acs_vintage"] == f"{acs - 4}-{acs} 5-year" and meta["ookla_quarter"] == f"{ookla['year']} Q{ookla['quarter']}"
     tiers = int(meta["push"]) + int(meta["grow"]) + int(meta["low_priority"]) + int(meta["insufficient"])
     assert tiers == 10
 

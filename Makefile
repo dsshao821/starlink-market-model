@@ -160,6 +160,7 @@ pipeline-latest:
 
 # One older FCC release, county layer only: make backfill RELEASE=2025-12-31
 backfill:
+	@echo "$(RELEASE)" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$$' || { echo "Give an FCC as-of date: make backfill RELEASE=2025-12-31"; exit 1; }
 	uv run --env-file .env python -m smm.pipeline run --release $(RELEASE)
 
 # Check the raw files in data/raw/ against config/contracts.yaml.
