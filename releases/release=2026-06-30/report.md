@@ -1,8 +1,8 @@
 ## Rebuild of FCC release 2026-06-30 (latest): **built**
 
-Sources: FCC as of 2026-06-30, ACS 2020-2024 5-year, Ookla 2026 Q3, CelesTrak snapshot 2026-12-28. Capacity model: WA, GA
+Sources: FCC as of 2026-06-30, ACS 2020-2024 5-year, Ookla 2026 Q3, CelesTrak snapshot 2026-12-28. Capacity model: WA, GA, CA
 
-Tiers: Low priority 1,553, Grow 976, Push 624, Hold 67, Insufficient data 1 (3,221 counties)
+Tiers: Low priority 1,553, Grow 972, Push 608, Hold 87, Insufficient data 1 (3,221 counties)
 
 No county changed tier against the committed site data.
 
@@ -17,40 +17,50 @@ Every source matched its contract; no schema drift or output swings.
 
 | Step | Result | Seconds | Free disk (GB) |
 | --- | --- | ---: | ---: |
-| fetch_summaries | ok | 34.6 | 112.1 |
-| fetch_raw | ok | 142.3 | 111.6 |
-| fetch_raw | ok | 3.9 | 111.6 |
-| fetch Ookla tiles | ok | 8.3 | 111.3 |
-| celestrak-latest | ok | 0.3 | 111.3 |
-| hash inputs | ok | 0.7 | 111.3 |
-| unzip location files | ok | 14.9 | 107.0 |
-| check contracts and schema drift | ok | 9.8 | 107.0 |
-| ingest_acs | ok | 51.2 | 107.0 |
-| ingest_acs | ok | 145.4 | 107.0 |
-| build_county_base | ok | 1 | 107.0 |
-| ingest_ookla | ok | 0.7 | 107.0 |
-| ookla_county | ok | 9 | 106.9 |
-| competitors | ok | 1.4 | 106.9 |
-| score_v1 | ok | 0.2 | 106.9 |
-| sanity_v1 | ok | 0.3 | 106.9 |
-| locations | ok | 13.9 | 106.8 |
-| bead | ok | 0.3 | 111.6 |
-| capacity | ok | 1.6 | 111.6 |
-| capacity_check | ok | 0.3 | 111.6 |
-| export_site | ok | 2.2 | 111.6 |
-| sensitivity | ok | 3.5 | 111.6 |
-| tier_map | ok | 0.3 | 111.6 |
-| freshness | ok | 0.9 | 111.6 |
-| pytest | ok | 13.7 | 111.6 |
-| mcp_eval | ok | 1.6 | 111.6 |
+| fetch_summaries | ok | 34.8 | 112.1 |
+| fetch_raw | ok | 263.3 | 110.6 |
+| fetch_raw | ok | 3.9 | 110.6 |
+| fetch Ookla tiles | ok | 8.5 | 110.2 |
+| celestrak-latest | ok | 0.3 | 110.2 |
+| hash inputs | ok | 1.3 | 110.2 |
+| unzip location files | ok | 53.6 | 98.7 |
+| check contracts and schema drift | ok | 50.4 | 98.7 |
+| ingest_acs | ok | 3.9 | 98.7 |
+| ingest_acs | ok | 2.8 | 98.7 |
+| build_county_base | ok | 1 | 98.7 |
+| ingest_ookla | ok | 0.9 | 98.7 |
+| ookla_county | ok | 9 | 98.6 |
+| competitors | ok | 1.4 | 98.6 |
+| score_v1 | ok | 0.2 | 98.6 |
+| sanity_v1 | ok | 0.3 | 98.6 |
+| locations | ok | 52.8 | 98.4 |
+| bead | ok | 0.5 | 111.5 |
+| capacity | ok | 3.5 | 111.5 |
+| capacity_check | ok | 0.3 | 111.5 |
+| export_site | ok | 2.3 | 111.5 |
+| sensitivity | ok | 3.6 | 111.5 |
+| tier_map | ok | 0.3 | 111.5 |
+| freshness | ok | 0.6 | 111.5 |
+| pytest | ok | 15.1 | 111.4 |
+| mcp_eval | ok | 1.6 | 111.4 |
 
-Free disk at the start: 112.3 GB; least during the run: 106.8 GB. Raw files checked against the contracts (unzipped): 5.3 GB.
+Free disk at the start: 112.3 GB; least during the run: 98.4 GB. Raw files checked against the contracts (unzipped): 13.6 GB.
 
 ### Inputs
 
 | File | MB | sha256 |
 | --- | ---: | --- |
 | raw/fcc/geo_summary.csv | 90.6 | `a93a4236c4bb` |
+| raw/fcc/locations/CA/bdc_06_Cable_fixed_broadband_J26_22dec2026.zip | 126.9 | `e62b76262150` |
+| raw/fcc/locations/CA/bdc_06_Copper_fixed_broadband_J26_22dec2026.zip | 25.2 | `fdb85eb1874e` |
+| raw/fcc/locations/CA/bdc_06_FibertothePremises_fixed_broadband_J26_22dec2026.zip | 70.5 | `760a4ddd608a` |
+| raw/fcc/locations/CA/bdc_06_GSOSatellite_fixed_broadband_J26_22dec2026.zip | 361.3 | `7a270885686d` |
+| raw/fcc/locations/CA/bdc_06_LBRFixedWireless_fixed_broadband_J26_22dec2026.zip | 9.8 | `09702eba1531` |
+| raw/fcc/locations/CA/bdc_06_LicensedFixedWireless_fixed_broadband_J26_22dec2026.zip | 266.7 | `0b9e280b9665` |
+| raw/fcc/locations/CA/bdc_06_NGSOSatellite_fixed_broadband_J26_22dec2026.zip | 131.2 | `8a5cacb5e334` |
+| raw/fcc/locations/CA/bdc_06_Other_fixed_broadband_J26_22dec2026.zip | 0.0 | `4429cf8ccffd` |
+| raw/fcc/locations/CA/bdc_06_UnlicensedFixedWireless_fixed_broadband_J26_22dec2026.zip | 31.8 | `eeda02897b20` |
+| raw/fcc/locations/CA/bdc_06_fixed_broadband_served_unserved_J26_22dec2026.zip | 36.4 | `417441367bc3` |
 | raw/fcc/locations/GA/bdc_13_Cable_fixed_broadband_J26_22dec2026.zip | 21.1 | `1397d282cda5` |
 | raw/fcc/locations/GA/bdc_13_Copper_fixed_broadband_J26_22dec2026.zip | 12.7 | `75137ac6675c` |
 | raw/fcc/locations/GA/bdc_13_FibertothePremises_fixed_broadband_J26_22dec2026.zip | 23.1 | `456308126274` |
@@ -85,8 +95,8 @@ Free disk at the start: 112.3 GB; least during the run: 106.8 GB. Raw files chec
 | county_providers.parquet | 41121 | `678a9a908a99` |
 | ookla_county.parquet | 3220 | `f26eae0999e6` |
 | county_score.parquet | 3221 | `ddfcedb30b85` |
-| county_capacity.parquet | 198 | `4eb88486cfec` |
-| hex_capacity.parquet | 2612 | `a74219f72533` |
+| county_capacity.parquet | 256 | `758df90a0387` |
+| hex_capacity.parquet | 4475 | `d3ec2abbeec0` |
 | capacity_meta.json |  | `` |
 
-Input key `208f72491c5930b8`, code `cfec078f3c56f6b3`, commit `12d8f7731f`, built 2026-12-29T17:19:46+00:00.
+Input key `a4e0131eb67a4bc1`, code `c77599131590e3e4`, commit `f03eaa051c`, built 2026-12-29T19:44:22+00:00.

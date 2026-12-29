@@ -1,7 +1,8 @@
 {
   "states": [
     "WA",
-    "GA"
+    "GA",
+    "CA"
   ],
   "h3_resolution": 5,
   "fcc_as_of": "2026-06-30",
@@ -26,6 +27,13 @@
   ],
   "footprint_deg": 8.45,
   "bead": {
+    "CA": {
+      "awards": 269322,
+      "matched": 264452,
+      "matched_residential": 264452,
+      "spacex": 23232,
+      "spacex_matched": 22963
+    },
     "GA": {
       "awards": 119657,
       "matched": 113581,
@@ -41,5 +49,5 @@
       "spacex_matched": 28225
     }
   },
-  "hexes": 1499
+  "hexes": 2905
 }
