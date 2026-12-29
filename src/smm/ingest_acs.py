@@ -10,6 +10,7 @@ import argparse
 import csv
 import os
 import sys
+import time
 
 import duckdb
 import httpx
@@ -27,12 +28,36 @@ VARIABLES = {
 }
 
 BASE = "https://api.census.gov/data/{year}/acs/acs5"
+RETRY_WAITS = (10, 30)   # seconds before the second and third tries
+
+
+def get(client: httpx.Client, url: str, waits=RETRY_WAITS, **kw) -> httpx.Response:
+    """GET with two retries on a timeout, a dropped connection or a 5xx. The Census API can take over a
+    minute to answer the all-counties query, and sometimes doesn't answer at all.
+
+    An error status is raised without the query string, which holds the API key: the pipeline copies a failed
+    step's last lines into reports, issues and pull request comments."""
+    for attempt in range(len(waits) + 1):
+        try:
+            r = client.get(url, **kw)
+            if r.status_code < 500 or attempt == len(waits):
+                if not r.is_success:
+                    raise httpx.HTTPStatusError(
+                        f"Census API answered HTTP {r.status_code} for {r.request.url.copy_with(query=None)}",
+                        request=r.request, response=r)
+                return r
+            print(f"  Census API answered HTTP {r.status_code}; trying again in {waits[attempt]} s")
+        except (httpx.TimeoutException, httpx.TransportError) as e:
+            if attempt == len(waits):
+                raise
+            print(f"  Census API didn't answer ({type(e).__name__}); trying again in {waits[attempt]} s")
+        time.sleep(waits[attempt])
+    raise AssertionError("unreachable")
 
 
 def check_labels(client: httpx.Client, year: int) -> None:
     for code, (_, must_contain) in VARIABLES.items():
-        r = client.get(f"{BASE.format(year=year)}/variables/{code}.json")
-        r.raise_for_status()
+        r = get(client, f"{BASE.format(year=year)}/variables/{code}.json")
         meta = r.json()
         text = f"{meta.get('label', '')} {meta.get('concept', '')}".lower()
         if must_contain not in text:
@@ -41,8 +66,7 @@ def check_labels(client: httpx.Client, year: int) -> None:
 
 def fetch(client: httpx.Client, year: int, key: str) -> list[list[str]]:
     params = {"get": "NAME," + ",".join(VARIABLES), "for": "county:*", "key": key}
-    r = client.get(BASE.format(year=year), params=params)
-    r.raise_for_status()
+    r = get(client, BASE.format(year=year), params=params)
     return r.json()
 
 
@@ -54,8 +78,7 @@ def fetch_ct_towns(client: httpx.Client, year: int, key: str) -> list[list[str]]
         "in": "state:09 county:*",
         "key": key,
     }
-    r = client.get(BASE.format(year=year), params=params)
-    r.raise_for_status()
+    r = get(client, BASE.format(year=year), params=params)
     return r.json()
 
 
@@ -163,7 +186,7 @@ def main(argv: list[str] | None = None) -> None:
     else:
         year, out = int(cfg["acs"]["vintage"]), PROCESSED / "acs_county.parquet"
     PROCESSED.mkdir(parents=True, exist_ok=True)
-    with httpx.Client(timeout=60) as client:
+    with httpx.Client(timeout=httpx.Timeout(30, read=180)) as client:
         check_labels(client, year)
         rows = fetch(client, year, key)
         if year >= FIRST_CT_REGION_VINTAGE:

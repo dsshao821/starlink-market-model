@@ -1,18 +1,26 @@
-# FCC files (download by hand)
+# FCC files
 
-The National Broadband Map's download page needs a browser, so these are manual. The monthly
-`data-check` workflow tells you when a newer "As of" date is out (with an FCC API token, see the
-README's Automation section). From the map's Data Download page, pick the newest
-"As of" date, then the nationwide files:
+The rebuild workflow (`.github/workflows/rebuild.yml`, `docs/pipeline.md`) downloads all of these itself. On your
+own machine, put `FCC_USERNAME` and `FCC_API_TOKEN` in `.env` (your FCC National Broadband Map account's email and
+API token, the same values as the GitHub secrets) and run `make fetch-raw`, which runs the two downloads below.
 
-| Save as | File on the download page |
+## Nationwide summaries (the county score)
+
+`make fetch-fcc-summaries` (`smm.fetch_summaries`) asks the FCC's public data API for the files of the release in
+`fcc.as_of` and saves them under these names. `uv run --env-file .env python -m smm.fetch_summaries --list` shows
+which files it would pick.
+
+| Saved as | File in the FCC's listing |
 | --- | --- |
 | `geo_summary.csv` | Fixed Broadband Summary by Geography Type (state, county, CD, tribal, CBSA) |
 | `provider_summary.csv` | Provider Summary by Geography Type |
 | `provider_list.csv` | Provider List |
 
-Unzip into this folder with those names. They are git-ignored.
-Expected columns are checked in `src/smm/load_fcc.py`; it fails with a clear message if they differ.
+They are git-ignored. `config/contracts.yaml` lists the columns and label values the pipeline needs; `make
+contracts` checks them, and `src/smm/load_fcc.py` also fails with a clear message if they differ.
+
+**By hand,** if the API won't cooperate: from the map's Data Download page, pick the "As of" date in `fcc.as_of`,
+then the nationwide files above. Unzip into this folder with those names.
 
 ## Location files for the capacity model (weekend 7)
 
