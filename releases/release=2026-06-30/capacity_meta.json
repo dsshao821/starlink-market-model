@@ -1,0 +1,45 @@
+{
+  "states": [
+    "WA",
+    "GA"
+  ],
+  "h3_resolution": 5,
+  "fcc_as_of": "2026-06-30",
+  "celestrak_snapshot": "2026-12-28",
+  "shells": [
+    {
+      "inclination": 43.0,
+      "satellites": 3186
+    },
+    {
+      "inclination": 53.16,
+      "satellites": 3968
+    },
+    {
+      "inclination": 70.0,
+      "satellites": 937
+    },
+    {
+      "inclination": 97.28,
+      "satellites": 1472
+    }
+  ],
+  "footprint_deg": 8.45,
+  "bead": {
+    "GA": {
+      "awards": 119657,
+      "matched": 113581,
+      "matched_residential": 113581,
+      "spacex": 13599,
+      "spacex_matched": 12537
+    },
+    "WA": {
+      "awards": 166503,
+      "matched": 160536,
+      "matched_residential": 160536,
+      "spacex": 29303,
+      "spacex_matched": 28225
+    }
+  },
+  "hexes": 1499
+}

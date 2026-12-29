@@ -1,0 +1,725 @@
+{
+  "release": "2026-06-30",
+  "partition": "release=2026-06-30",
+  "mode": "latest",
+  "status": "built",
+  "pipeline_version": 1,
+  "sources": {
+    "fcc_as_of": "2026-06-30",
+    "acs_vintage": "2020-2024 5-year",
+    "ookla_quarter": "2026 Q3",
+    "celestrak_snapshot": "2026-12-28",
+    "bead_version": "2026-08-27"
+  },
+  "capacity_states": [
+    "WA",
+    "GA"
+  ],
+  "git_sha": "12d8f7731fcf4618f4fbda8808026bb7eccc276f",
+  "code_version": "cfec078f3c56f6b3",
+  "built_at": "2026-12-29T17:19:46+00:00",
+  "previous_build": null,
+  "free_gb_start": 112.3,
+  "steps": [
+    {
+      "step": "fetch_summaries",
+      "status": "ok",
+      "seconds": 34.6,
+      "free_gb": 112.1
+    },
+    {
+      "step": "fetch_raw",
+      "status": "ok",
+      "seconds": 142.3,
+      "free_gb": 111.6
+    },
+    {
+      "step": "fetch_raw",
+      "status": "ok",
+      "seconds": 3.9,
+      "free_gb": 111.6
+    },
+    {
+      "step": "fetch Ookla tiles",
+      "status": "ok",
+      "seconds": 8.3,
+      "free_gb": 111.3
+    },
+    {
+      "step": "celestrak-latest",
+      "status": "ok",
+      "seconds": 0.3,
+      "free_gb": 111.3
+    },
+    {
+      "step": "hash inputs",
+      "status": "ok",
+      "seconds": 0.7,
+      "free_gb": 111.3
+    },
+    {
+      "step": "unzip location files",
+      "status": "ok",
+      "seconds": 14.9,
+      "free_gb": 107.0
+    },
+    {
+      "step": "check contracts and schema drift",
+      "status": "ok",
+      "seconds": 9.8,
+      "free_gb": 107.0
+    },
+    {
+      "step": "ingest_acs",
+      "status": "ok",
+      "seconds": 51.2,
+      "free_gb": 107.0
+    },
+    {
+      "step": "ingest_acs",
+      "status": "ok",
+      "seconds": 145.4,
+      "free_gb": 107.0
+    },
+    {
+      "step": "build_county_base",
+      "status": "ok",
+      "seconds": 1.0,
+      "free_gb": 107.0
+    },
+    {
+      "step": "ingest_ookla",
+      "status": "ok",
+      "seconds": 0.7,
+      "free_gb": 107.0
+    },
+    {
+      "step": "ookla_county",
+      "status": "ok",
+      "seconds": 9.0,
+      "free_gb": 106.9
+    },
+    {
+      "step": "competitors",
+      "status": "ok",
+      "seconds": 1.4,
+      "free_gb": 106.9
+    },
+    {
+      "step": "score_v1",
+      "status": "ok",
+      "seconds": 0.2,
+      "free_gb": 106.9
+    },
+    {
+      "step": "sanity_v1",
+      "status": "ok",
+      "seconds": 0.3,
+      "free_gb": 106.9
+    },
+    {
+      "step": "locations",
+      "status": "ok",
+      "seconds": 13.9,
+      "free_gb": 106.8
+    },
+    {
+      "step": "bead",
+      "status": "ok",
+      "seconds": 0.3,
+      "free_gb": 111.6
+    },
+    {
+      "step": "capacity",
+      "status": "ok",
+      "seconds": 1.6,
+      "free_gb": 111.6
+    },
+    {
+      "step": "capacity_check",
+      "status": "ok",
+      "seconds": 0.3,
+      "free_gb": 111.6
+    },
+    {
+      "step": "export_site",
+      "status": "ok",
+      "seconds": 2.2,
+      "free_gb": 111.6
+    },
+    {
+      "step": "sensitivity",
+      "status": "ok",
+      "seconds": 3.5,
+      "free_gb": 111.6
+    },
+    {
+      "step": "tier_map",
+      "status": "ok",
+      "seconds": 0.3,
+      "free_gb": 111.6
+    },
+    {
+      "step": "freshness",
+      "status": "ok",
+      "seconds": 0.9,
+      "free_gb": 111.6
+    },
+    {
+      "step": "pytest",
+      "status": "ok",
+      "seconds": 13.7,
+      "free_gb": 111.6
+    },
+    {
+      "step": "mcp_eval",
+      "status": "ok",
+      "seconds": 1.6,
+      "free_gb": 111.6
+    }
+  ],
+  "findings": [],
+  "inputs": [
+    {
+      "name": "raw/fcc/geo_summary.csv",
+      "bytes": 90551476,
+      "sha256": "a93a4236c4bbbbddd4933d91275a298179f78017bd9eb67e35adde7e367475f7"
+    },
+    {
+      "name": "raw/fcc/locations/GA/bdc_13_Cable_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 21137820,
+      "sha256": "1397d282cda5f6673b185fe593a6b63d08eceae09c1ebd088646501b12a9cdc0"
+    },
+    {
+      "name": "raw/fcc/locations/GA/bdc_13_Copper_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 12739786,
+      "sha256": "75137ac6675c3f43fa17719766253c515c53f4a6751f66ef4f3d607f88f7a280"
+    },
+    {
+      "name": "raw/fcc/locations/GA/bdc_13_FibertothePremises_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 23107902,
+      "sha256": "4563081262741d2287a280588dff66ade3c6dd91d08f4923c0ac3c1296081ace"
+    },
+    {
+      "name": "raw/fcc/locations/GA/bdc_13_GSOSatellite_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 119590078,
+      "sha256": "1c53c2119d1bf84e56bcbff2d7d532e2398ff0dd00633d0e993f7e5b7e67c34a"
+    },
+    {
+      "name": "raw/fcc/locations/GA/bdc_13_LicensedFixedWireless_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 88372251,
+      "sha256": "ead01d3ea19563f8618d916c40845e8f6b3bd5dc353dd62a58a3bd728074388d"
+    },
+    {
+      "name": "raw/fcc/locations/GA/bdc_13_NGSOSatellite_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 25902935,
+      "sha256": "673f3555e87c03a9bd81a1820913be7430b4e080b74b95ce1ea58df6eff01af0"
+    },
+    {
+      "name": "raw/fcc/locations/GA/bdc_13_UnlicensedFixedWireless_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 137286,
+      "sha256": "1cbd3919ea9df666a31887328952a1def0b2acfa6e4799a7a0a464eefa3f4107"
+    },
+    {
+      "name": "raw/fcc/locations/GA/bdc_13_fixed_broadband_served_unserved_J26_22dec2026.zip",
+      "bytes": 17637998,
+      "sha256": "ac0b1ef7f21249f9649de40a5fb82e002fbcb00ffbdc53d113af088e8d0e7e58"
+    },
+    {
+      "name": "raw/fcc/locations/WA/bdc_53_Cable_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 12722851,
+      "sha256": "57bc13b85bd91e699a2b23d6fa29776e76dc97fe76cb21bf3ec6f98ff5fc8777"
+    },
+    {
+      "name": "raw/fcc/locations/WA/bdc_53_Copper_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 5154480,
+      "sha256": "685bb53e94857c7e3a734e4738b95105e22068e412c943792f5f2a3241637d24"
+    },
+    {
+      "name": "raw/fcc/locations/WA/bdc_53_FibertothePremises_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 7484561,
+      "sha256": "8a5e22592b9744f3eb242c81cac0dd7272af054a7292ff9d00ebce7fc0c88ddb"
+    },
+    {
+      "name": "raw/fcc/locations/WA/bdc_53_GSOSatellite_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 78235070,
+      "sha256": "37f1c0bde238a0b0f375a373506dc68e701b29211800cdea5f6a699d37c9e2a6"
+    },
+    {
+      "name": "raw/fcc/locations/WA/bdc_53_LBRFixedWireless_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 1646051,
+      "sha256": "7991e938f256b6950bc38af04217199f8b4962ed94411790c69a1a5198848dff"
+    },
+    {
+      "name": "raw/fcc/locations/WA/bdc_53_LicensedFixedWireless_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 56235456,
+      "sha256": "82a36de1eee2ad96defef4d97ad6fdd2451f4a9658168aa33b7d679b8d4335ba"
+    },
+    {
+      "name": "raw/fcc/locations/WA/bdc_53_NGSOSatellite_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 15534074,
+      "sha256": "b04ca2420ed6ad6f127ce666697de180da579e7f81f160a85986c25a926abae5"
+    },
+    {
+      "name": "raw/fcc/locations/WA/bdc_53_UnlicensedFixedWireless_fixed_broadband_J26_22dec2026.zip",
+      "bytes": 4878593,
+      "sha256": "6979668fcab340e07c940e7e069c2a7a97946d2a420539bb25bdea24c73858fc"
+    },
+    {
+      "name": "raw/fcc/locations/WA/bdc_53_fixed_broadband_served_unserved_J26_22dec2026.zip",
+      "bytes": 10328509,
+      "sha256": "1395d8f6d35abf30f5367d06e85cca9dd2f615dddfec06d0a86c5d563d3faea0"
+    },
+    {
+      "name": "raw/fcc/provider_list.csv",
+      "bytes": 201281,
+      "sha256": "97bac4e2c3c9b427f253a104ca2e222358315d727a8fd001884fc16c2a5ee97d"
+    },
+    {
+      "name": "raw/fcc/provider_summary.csv",
+      "bytes": 37730363,
+      "sha256": "358b3bc44255f535f233c5c7fcf08b3a13b4a0943a97da3d6ebc263076e96767"
+    },
+    {
+      "name": "data/raw/ookla/fixed_2026q3.parquet",
+      "bytes": 365146218,
+      "sha256": "989168fd06431217e500f2de9a55d766de72120022609bc1bea916817303c622"
+    },
+    {
+      "name": "data/raw/bead/LOCATION.parquet",
+      "bytes": 13885963,
+      "sha256": "6bf102dc883adfd38341a5a3fa61122ceaedaf4b6522e485360a5d7549fac635"
+    },
+    {
+      "name": "data/raw/bead/PROJECT.parquet",
+      "bytes": 304897,
+      "sha256": "98770767f42d5b592cb87c0d75b3561153a325f40039f965b2c8e24ceda3502a"
+    },
+    {
+      "name": "data/raw/bead/SUBGRANTEE.parquet",
+      "bytes": 20851,
+      "sha256": "bc9e03a994f844950f1eed39524175d8733ebbe3563b5021a85e7fe8e8b8a6ea"
+    },
+    {
+      "name": "data/celestrak/starlink_shells_latest.csv",
+      "bytes": 1060,
+      "sha256": "1e49f89c819638dc4e49bc1c0c9274758723ccc8ec8ebcf1e8fe45a3adfd4d7c"
+    }
+  ],
+  "input_key": "208f72491c5930b8d5c4e15af7b2f1a3131d6cfc57e9ff294fe8d599d95fa96a",
+  "fingerprints": {
+    "fcc_geo_summary": {
+      "columns": [
+        [
+          "area_data_type",
+          "VARCHAR"
+        ],
+        [
+          "geography_type",
+          "VARCHAR"
+        ],
+        [
+          "geography_id",
+          "VARCHAR"
+        ],
+        [
+          "geography_desc",
+          "VARCHAR"
+        ],
+        [
+          "geography_desc_full",
+          "VARCHAR"
+        ],
+        [
+          "total_units",
+          "BIGINT"
+        ],
+        [
+          "biz_res",
+          "VARCHAR"
+        ],
+        [
+          "technology",
+          "VARCHAR"
+        ],
+        [
+          "speed_02_02",
+          "DOUBLE"
+        ],
+        [
+          "speed_10_1",
+          "DOUBLE"
+        ],
+        [
+          "speed_25_3",
+          "DOUBLE"
+        ],
+        [
+          "speed_100_20",
+          "DOUBLE"
+        ],
+        [
+          "speed_250_25",
+          "DOUBLE"
+        ],
+        [
+          "speed_1000_100",
+          "DOUBLE"
+        ],
+        [
+          "release",
+          "DATE"
+        ]
+      ],
+      "files": 1,
+      "bytes": 90551476,
+      "rows": 615960
+    },
+    "fcc_provider_summary": {
+      "columns": [
+        [
+          "geography_type",
+          "VARCHAR"
+        ],
+        [
+          "geography_id",
+          "VARCHAR"
+        ],
+        [
+          "geography_desc",
+          "VARCHAR"
+        ],
+        [
+          "data_type",
+          "VARCHAR"
+        ],
+        [
+          "provider_id",
+          "BIGINT"
+        ],
+        [
+          "res_st_pct",
+          "DOUBLE"
+        ],
+        [
+          "bus_iv_pct",
+          "DOUBLE"
+        ],
+        [
+          "release",
+          "DATE"
+        ]
+      ],
+      "files": 1,
+      "bytes": 37730363,
+      "rows": 488024
+    },
+    "fcc_provider_list": {
+      "columns": [
+        [
+          "frn",
+          "VARCHAR"
+        ],
+        [
+          "provider_id",
+          "BIGINT"
+        ],
+        [
+          "holding_company",
+          "VARCHAR"
+        ],
+        [
+          "excluded_flag",
+          "BIGINT"
+        ],
+        [
+          "excluded_reason",
+          "VARCHAR"
+        ],
+        [
+          "release",
+          "DATE"
+        ]
+      ],
+      "files": 1,
+      "bytes": 201281,
+      "rows": 4177
+    },
+    "fcc_locations[WA]": {
+      "columns": [
+        [
+          "frn",
+          "VARCHAR"
+        ],
+        [
+          "provider_id",
+          "BIGINT"
+        ],
+        [
+          "brand_name",
+          "VARCHAR"
+        ],
+        [
+          "location_id",
+          "BIGINT"
+        ],
+        [
+          "technology",
+          "BIGINT"
+        ],
+        [
+          "max_advertised_download_speed",
+          "BIGINT"
+        ],
+        [
+          "max_advertised_upload_speed",
+          "BIGINT"
+        ],
+        [
+          "low_latency",
+          "BIGINT"
+        ],
+        [
+          "business_residential_code",
+          "VARCHAR"
+        ],
+        [
+          "state_usps",
+          "VARCHAR"
+        ],
+        [
+          "block_geoid",
+          "BIGINT"
+        ],
+        [
+          "h3_res8_id",
+          "VARCHAR"
+        ],
+        [
+          "any_dl100_ul20",
+          "BIGINT"
+        ],
+        [
+          "wired_dl100_ul20",
+          "BIGINT"
+        ],
+        [
+          "terrestrial_dl100_ul20",
+          "BIGINT"
+        ],
+        [
+          "release",
+          "DATE"
+        ]
+      ],
+      "files": 9,
+      "bytes": 1980421755,
+      "rows": 23726200
+    },
+    "fcc_locations[GA]": {
+      "columns": [
+        [
+          "frn",
+          "VARCHAR"
+        ],
+        [
+          "provider_id",
+          "BIGINT"
+        ],
+        [
+          "brand_name",
+          "VARCHAR"
+        ],
+        [
+          "location_id",
+          "BIGINT"
+        ],
+        [
+          "technology",
+          "BIGINT"
+        ],
+        [
+          "max_advertised_download_speed",
+          "BIGINT"
+        ],
+        [
+          "max_advertised_upload_speed",
+          "BIGINT"
+        ],
+        [
+          "low_latency",
+          "BIGINT"
+        ],
+        [
+          "business_residential_code",
+          "VARCHAR"
+        ],
+        [
+          "state_usps",
+          "VARCHAR"
+        ],
+        [
+          "block_geoid",
+          "BIGINT"
+        ],
+        [
+          "h3_res8_id",
+          "VARCHAR"
+        ],
+        [
+          "any_dl100_ul20",
+          "BIGINT"
+        ],
+        [
+          "wired_dl100_ul20",
+          "BIGINT"
+        ],
+        [
+          "terrestrial_dl100_ul20",
+          "BIGINT"
+        ],
+        [
+          "release",
+          "DATE"
+        ]
+      ],
+      "files": 8,
+      "bytes": 2778389231,
+      "rows": 33426735
+    },
+    "ookla_tiles": {
+      "columns": [
+        [
+          "quadkey",
+          "VARCHAR"
+        ],
+        [
+          "tile",
+          "VARCHAR"
+        ],
+        [
+          "tile_x",
+          "DOUBLE"
+        ],
+        [
+          "tile_y",
+          "DOUBLE"
+        ],
+        [
+          "avg_d_kbps",
+          "BIGINT"
+        ],
+        [
+          "avg_u_kbps",
+          "BIGINT"
+        ],
+        [
+          "avg_lat_ms",
+          "BIGINT"
+        ],
+        [
+          "avg_lat_down_ms",
+          "DOUBLE"
+        ],
+        [
+          "avg_lat_up_ms",
+          "DOUBLE"
+        ],
+        [
+          "tests",
+          "BIGINT"
+        ],
+        [
+          "devices",
+          "BIGINT"
+        ]
+      ],
+      "files": 1,
+      "bytes": 365146218,
+      "rows": 6640362
+    }
+  },
+  "movers": {
+    "changed": 0,
+    "moves": {},
+    "examples": {},
+    "dropped": []
+  },
+  "checks": {
+    "unit tests": "passed",
+    "MCP eval": "passed"
+  },
+  "outputs": [
+    {
+      "name": "county_base.parquet",
+      "bytes": 209651,
+      "rows": 3221,
+      "columns": 11,
+      "content_hash": "4b7dce0baa2f9b37a68373ee74b8668f"
+    },
+    {
+      "name": "county_competitors.parquet",
+      "bytes": 224038,
+      "rows": 3232,
+      "columns": 15,
+      "content_hash": "3c07c31e1e0f19c1caf345b9eb379441"
+    },
+    {
+      "name": "county_providers.parquet",
+      "bytes": 285676,
+      "rows": 41121,
+      "columns": 7,
+      "content_hash": "678a9a908a99c20311522929a1a63793"
+    },
+    {
+      "name": "ookla_county.parquet",
+      "bytes": 138111,
+      "rows": 3220,
+      "columns": 10,
+      "content_hash": "f26eae0999e65bdf6cefa974542123d1"
+    },
+    {
+      "name": "county_score.parquet",
+      "bytes": 681753,
+      "rows": 3221,
+      "columns": 36,
+      "content_hash": "ddfcedb30b853647748ed710c6e550ea"
+    },
+    {
+      "name": "county_capacity.parquet",
+      "bytes": 13436,
+      "rows": 198,
+      "columns": 19,
+      "content_hash": "4eb88486cfec6932cbf82750765776de"
+    },
+    {
+      "name": "hex_capacity.parquet",
+      "bytes": 92889,
+      "rows": 2612,
+      "columns": 16,
+      "content_hash": "a74219f72533fb9de5edfc135224e000"
+    },
+    {
+      "name": "capacity_meta.json",
+      "bytes": 782
+    }
+  ],
+  "stats": {
+    "tiers": {
+      "Push": 657,
+      "Low priority": 1553,
+      "Grow": 1010,
+      "Insufficient data": 1
+    },
+    "counties": 3221,
+    "hold": 67,
+    "hold_from": {
+      "Push": 33,
+      "Grow": 34
+    },
+    "residential_locations": {
+      "WA": 2577599,
+      "GA": 3887766
+    }
+  }
+}
