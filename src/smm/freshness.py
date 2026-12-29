@@ -280,20 +280,19 @@ def issue_title(report: dict) -> str:
 
 def issue_body(report: dict) -> str:
     changes = [s["config_change"] for s in report["sources"] if s.get("config_change")]
-    steps = "\n".join(f"   - `{c}`" for c in changes)
+    steps = "\n".join(f"- `{c}`" for c in changes)
     return f"""{markdown(report)}
 
 ### Rebuild
 
-The FCC files live on your machine, so the rebuild runs locally:
-
-1. In `config/weights.yaml`, set:
+The rebuild workflow starts on its own after this check: it downloads the new releases, checks them against
+`config/contracts.yaml`, rebuilds the model and opens a pull request with the new site data and these settings:
 {steps}
-2. If the FCC has a new as-of date, download the three files again (see `data/raw/fcc/README.md`) and run `make fcc-profile`.
-3. `make rebuild`, which runs the pipeline, `make sanity`, the tests, the MCP eval and this check.
-4. Read the sanity output, update any eval number that moved for a real reason, and open a pull request with
-   the files under `site/sources/`, `site/static/counties.geojson` and `docs/freshness.*`.
-5. Merging it redeploys the site (when `SITE_AUTO_DEPLOY` isn't `false`).
+
+Read the tier changes and the contract findings in that pull request, update any MCP eval number that moved for a
+real reason, and merge it to update the site (when `SITE_AUTO_DEPLOY` isn't `false`). If the rebuild fails, it opens
+an issue labelled `pipeline-alert` saying why. To rebuild by hand instead: set the values above in
+`config/weights.yaml` and run `make pipeline-latest` (or the old way, `make fetch-raw` then `make rebuild`).
 
 _Opened by the monthly `data-check` workflow. It updates this issue while a newer release is waiting and closes it once the build catches up._
 """

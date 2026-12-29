@@ -1,0 +1,60 @@
+# Data contracts: what each raw source must look like before the pipeline will build from it.
+# smm.contracts checks every source against its contract on each automated rebuild (smm.pipeline), and
+# compares its schema with the previous release's (recorded in that release's manifest on data-builds).
+#
+#   required    columns the pipeline reads. A missing one is an error: the build stops.
+#   values      columns whose values must include what config/weights.yaml names (a renamed label
+#               would otherwise filter every row out silently). A missing value is an error.
+#   min_rows    fewer rows than this is an error (a truncated or empty download).
+#   Columns the previous release had and this one lacks, or new ones, are warnings and notices:
+#   the build goes on, and the rebuild report lists them.
+#
+# Paths: {raw_fcc} is the release's FCC folder, {state} each state in capacity.states.
+
+fcc_geo_summary:
+  description: FCC Fixed Broadband Summary by Geography Type (nationwide)
+  path: "{raw_fcc}/geo_summary.csv"
+  format: csv
+  required: [geography_type, geography_id, area_data_type, biz_res, technology, total_units, speed_100_20]
+  values:
+    geography_type: [fcc.geography_type_county]
+    area_data_type: [fcc.area_type_total, fcc.area_type_urban, fcc.area_type_rural]
+    biz_res: [fcc.residential_code]
+    technology: [fcc.terrestrial_technology_label, "competition.technology_labels.*"]
+  min_rows: 100000
+
+fcc_provider_summary:
+  description: FCC Provider Summary by Geography Type (nationwide)
+  path: "{raw_fcc}/provider_summary.csv"
+  format: csv
+  required: [geography_type, geography_id, provider_id, res_st_pct]
+  values:
+    geography_type: [fcc.geography_type_county]
+  min_rows: 100000
+
+fcc_provider_list:
+  description: FCC Provider List
+  path: "{raw_fcc}/provider_list.csv"
+  format: csv
+  required: [provider_id]
+  min_rows: 1000
+
+fcc_locations:
+  description: FCC location-level fixed broadband availability, one file per state and technology
+  path: "{raw_fcc}/locations/{state}/*.csv"
+  format: csv
+  per_state: true
+  capacity_only: true
+  required: [provider_id, brand_name, location_id, technology, max_advertised_download_speed,
+             max_advertised_upload_speed, low_latency, business_residential_code, state_usps, block_geoid,
+             h3_res8_id]
+  values:
+    technology: ["61"]          # Non-geostationary satellite: Starlink's homes come from it
+  min_rows: 10000
+
+ookla_tiles:
+  description: Ookla open data, fixed tiles for the quarter in ookla.year / ookla.quarter
+  path: "data/raw/ookla/fixed_{ookla_year}q{ookla_quarter}.parquet"
+  format: parquet
+  required: [quadkey, tile_x, tile_y, avg_d_kbps, avg_u_kbps, avg_lat_ms, tests, devices]
+  min_rows: 1000000

@@ -9,3 +9,7 @@ data/raw/**/*.parquet
 data/raw/**/*.part
 data/processed/
 data/celestrak/
+# the automated rebuild's work folders (smm.pipeline) and its data-builds checkout
+/build/
+/builds/
+data/raw/**/*.source.json
