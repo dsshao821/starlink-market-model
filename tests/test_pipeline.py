@@ -117,32 +117,47 @@ def test_stale_celestrak(tmp_path):
 
 # ---------------------------------------------------------------- FCC summary downloads
 
-def summary_listing():
-    return [
-        {"file_id": "g1", "category": "Summary", "subcategory": "Summary by Geography Type", "technology_type": "Fixed Broadband",
-         "file_type": "csv", "file_name": "bdc_us_fixed_broadband_summary_by_geography_J26_10dec2026"},
-        {"file_id": "m1", "category": "Summary", "subcategory": "Summary by Geography Type", "technology_type": "Mobile Broadband",
-         "file_type": "csv", "file_name": "bdc_us_mobile_broadband_summary_by_geography_J26_10dec2026"},
+def summary_listing(per_state_lists=True):
+    """Shaped like the FCC's listing for the 2026-06-30 release."""
+    rows = [
+        {"file_id": "g1", "category": "Summary", "subcategory": "Summary by Geography Type - Other Geographies",
+         "technology_type": "Fixed Broadband", "file_type": "csv",
+         "file_name": "bdc_us_fixed_broadband_summary_by_geography_J26_22dec2026"},
+        {"file_id": "m1", "category": "Summary", "subcategory": "Summary by Geography Type - Other Geographies",
+         "technology_type": "Mobile Broadband", "file_type": "csv",
+         "file_name": "bdc_us_mobile_broadband_summary_by_geography_J26_22dec2026"},
         {"file_id": "p1", "category": "Summary", "subcategory": "Provider Summary by Geography Type",
-         "technology_type": "Fixed Broadband", "file_type": "csv", "file_name": "bdc_us_provider_summary_by_geography_J26_10dec2026"},
-        {"file_id": "l1", "category": "Supporting Data", "subcategory": "Provider List", "file_type": "csv",
-         "file_name": "bdc_us_provider_list_J26_10dec2026"},
+         "file_type": "csv", "file_name": "bdc_us_provider_summary_by_geography_J26_22dec2026"},
+        {"file_id": "p2", "category": "Summary", "subcategory": "Provider Summary", "technology_type": "Fixed Broadband",
+         "file_type": "csv", "file_name": "bdc_us_provider_summary_fixed_J26_22dec2026"},
         {"file_id": "s1", "category": "State", "subcategory": "Location Coverage", "technology_type": "Fixed Broadband",
-         "state_fips": "53", "file_type": "csv", "file_name": "bdc_53_Cable_fixed_broadband_J26_10dec2026"},
-        {"file_id": "g2", "category": "Summary", "subcategory": "Summary by Geography Type", "technology_type": "Fixed Broadband",
-         "file_type": "gis", "file_name": "bdc_us_fixed_broadband_summary_by_geography_J26_shp"},
+         "state_fips": "53", "file_type": "csv", "file_name": "bdc_53_Cable_fixed_broadband_J26_22dec2026"},
     ]
+    for fips in ("42", "08"):
+        rows.append({"file_id": f"pl{fips}", "category": "Summary",
+                     "subcategory": "Summary by Geography Type - Census Place", "technology_type": "Fixed Broadband",
+                     "state_fips": fips, "file_type": "csv",
+                     "file_name": f"bdc_{fips}_fixed_broadband_summary_by_geography_place_J26_22dec2026"})
+    if per_state_lists:
+        rows += [{"file_id": f"l{fips}", "category": "State", "subcategory": "Provider List", "state_fips": fips,
+                  "file_type": "csv", "file_name": f"bdc_{fips}_provider_list_J26_22dec2026"} for fips in ("53", "13")]
+    else:
+        rows.append({"file_id": "lus", "category": "State", "subcategory": "Provider List", "file_type": "csv",
+                     "file_name": "bdc_us_provider_list_J26_22dec2026"})
+    return rows
 
 
 def test_pick_summary_files():
     picked = fetch_summaries.pick_summary_files(summary_listing())
-    assert {k: v["file_id"] for k, v in picked.items()} == {"geo_summary": "g1", "provider_summary": "p1",
-                                                           "provider_list": "l1"}
+    assert {k: [r["file_id"] for r in v] for k, v in picked.items()} == {
+        "geo_summary": ["g1"], "provider_summary": ["p1"], "provider_list": ["l53", "l13"]}
+    picked = fetch_summaries.pick_summary_files(summary_listing(per_state_lists=False))
+    assert [r["file_id"] for r in picked["provider_list"]] == ["lus"]
 
 
 def test_pick_summary_files_fails_loudly_when_renamed():
-    rows = [r for r in summary_listing() if r["file_id"] != "l1"]
-    with pytest.raises(FetchError, match="no file for provider_list.*listing holds"):
+    rows = [r for r in summary_listing() if r["file_id"] != "p1"]
+    with pytest.raises(FetchError, match="no file for provider_summary.*bdc_us_provider_summary_fixed"):
         fetch_summaries.pick_summary_files(rows)
 
 
@@ -167,7 +182,8 @@ def fake_fcc(calls, rows=None, as_of="2026-06-30"):
             return httpx.Response(200, json={"data": rows})
         fid = p.rsplit("/", 1)[-1]
         row = next(r for r in rows if r["file_id"] == fid)
-        return httpx.Response(200, content=zip_of(row["file_name"], f"provider_id,x\n{fid},1\n"))
+        body = "provider_id,x\n1,shared\n" if fid.startswith("l") else ""
+        return httpx.Response(200, content=zip_of(row["file_name"], f"provider_id,x\n{fid},1\n" + body[len("provider_id,x\n"):]))
     return httpx.Client(transport=httpx.MockTransport(handler))
 
 
@@ -178,7 +194,11 @@ def test_fetch_summaries_saves_the_names_the_loader_reads(tmp_path, capsys):
         "geo_summary.csv", "geo_summary.source.json", "provider_list.csv", "provider_list.source.json",
         "provider_summary.csv", "provider_summary.source.json"]
     assert (tmp_path / "geo_summary.csv").read_text() == "provider_id,x\ng1,1\n"
-    assert json.loads((tmp_path / "provider_list.source.json").read_text())["file_id"] == "l1"
+    assert not [c for c in calls if c.url.path.endswith(("/m1", "/p2", "/pl42"))]
+    # the per-state provider lists are joined, with the row both states list kept once
+    assert (tmp_path / "provider_list.csv").read_text() == "provider_id,x\nl53,1\n1,shared\nl13,1\n"
+    assert json.loads((tmp_path / "provider_list.source.json").read_text())["file_id"] == "l53,l13"
+    assert not list(tmp_path.glob("*.zip")) and not list(tmp_path.glob("*.part"))
     assert "secret-token" not in capsys.readouterr().out
     # same FCC files: nothing downloaded again
     calls2 = []
