@@ -208,7 +208,7 @@ jobs:
             echo "<!-- rebuild-check -->"
             echo "Automated rebuild check of the committed release ([run]($RUN_URL)). Nothing was published."
             echo
-            cat "build/$PARTITION/out/report.md"
+            cat "build/$PARTITION/out/report.md" 2>/dev/null || echo "The run stopped before writing its report; the run log says where."
             echo
             echo "<details><summary>Site data changed by the rebuild</summary>"
             echo

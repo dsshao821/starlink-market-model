@@ -253,7 +253,7 @@ class Runner:
         print(f"\n==> {label}", flush=True)
         try:
             result = None if self.dry else fn(*args, **kw)
-        except PipelineError:
+        except (Exception, SystemExit):
             self.log.append({"step": label, "status": "failed", "seconds": round(time.monotonic() - start, 1)})
             raise
         self.log.append({"step": label, "status": "skipped (dry run)" if self.dry else "ok",
@@ -556,12 +556,17 @@ def run_release(rel: Release, env: dict, builds: Path | None = None, work_root: 
                 raise PipelineError("The outputs failed a check:\n" + contracts.summarize(q))
         manifest["status"] = "built"
         return finish(manifest, out)
-    except PipelineError as e:
+    except (Exception, SystemExit) as e:   # anything that stops the run gets the same report and alert
+        if not isinstance(e, PipelineError):
+            import traceback
+            where = steps[-1]["step"] if steps else "setup"
+            detail = "".join(traceback.format_exception(e)[-6:]) if not isinstance(e, SystemExit) else str(e)
+            e = PipelineError(f"Stopped after step {where} with {type(e).__name__}:\n{detail}")
         manifest["status"] = "failed"
         manifest["error"] = str(e)
         finish(manifest, out, publish=False)
         write_alert(manifest, work_root)
-        raise
+        raise e
 
 
 def publishable(processed: Path, out: Path, states: list[str]) -> tuple[list[dict], dict]:

@@ -454,6 +454,18 @@ def test_a_broken_contract_stops_before_the_build_and_writes_the_alert(faked_ste
         pipeline.place_partition(out, tmp_path / "builds")
 
 
+def test_an_unexpected_crash_still_writes_the_report_and_alert(faked_steps, tmp_path, monkeypatch):
+    def boom(cfg):
+        raise SystemExit("data/raw/fcc/locations/WA is missing")
+    monkeypatch.setattr(pipeline, "fetch_ookla", boom)
+    rel = pipeline.resolve_release("2025-12-31", config())
+    with pytest.raises(pipeline.PipelineError, match="after step fetch Ookla tiles with SystemExit"):
+        pipeline.run_release(rel, dict(ENV), work_root=tmp_path / "build")
+    report = (tmp_path / "build" / rel.key / "out" / "report.md").read_text()
+    assert "locations/WA is missing" in report and "| fetch Ookla tiles | failed |" in report
+    assert (tmp_path / "build" / "alert.md").exists()
+
+
 def test_drift_is_compared_with_the_previous_release(faked_steps, tmp_path):
     builds = tmp_path / "builds"
     older = pipeline.resolve_release("2025-06-30", config())
