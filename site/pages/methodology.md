@@ -3,9 +3,13 @@ title: Methodology
 ---
 
 ```sql info
--- capacity_states is stored as state codes separated by spaces, e.g. 'WA GA'
-select *, replace(capacity_states, ' ', ' and ') as capacity_states_text
-from meta.build_info
+-- capacity_states is stored as state codes separated by spaces, e.g. 'WA GA CA';
+-- capacity_states_text reads 'WA and GA' for two states, 'WA, GA and CA' for three or more
+with b as (select *, string_split(capacity_states, ' ') as st from meta.build_info)
+select * exclude (st),
+    case when len(st) <= 1 then capacity_states
+        else array_to_string(st[1:len(st) - 1], ', ') || ' and ' || st[len(st)] end as capacity_states_text
+from b
 ```
 
 ```sql sensitivity
