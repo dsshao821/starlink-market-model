@@ -166,8 +166,8 @@ CAPACITY_DICTIONARY = {
     "hold_hexes": "Of those, hexes over the ceiling.",
     "unserved_locations": "Residential locations without terrestrial 100/20 Mbps in the FCC location files.",
     "bead_terrestrial": "Homes with a BEAD award for fiber, cable, fixed wireless or copper. BEAD eligibility was "
-                        "set on earlier FCC maps and doesn't count unlicensed fixed wireless as served, so some of these "
-                        "homes have terrestrial 100/20 here.",
+                        "set on earlier FCC maps and by default didn't count unlicensed fixed wireless as service, "
+                        "so some of these homes have terrestrial 100/20 here.",
     "bead_terrestrial_unserved": "Of those, homes this FCC map lists without terrestrial 100/20 (the window-closing "
                                  "count).",
     "bead_fiber": "Fiber awards, of bead_terrestrial.",

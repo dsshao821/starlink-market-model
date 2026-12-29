@@ -253,9 +253,9 @@ and the MCP `what_if` tool and `make capacity-check` show how far Hold moves whe
 - **Window closing** (a flag, not in the score): BEAD awards for fiber, cable or fixed wireless cover at least 25% of
   a county's unserved homes, so new terrestrial service is coming in the next few years. Sell now, expect churn.
   BEAD awards to Starlink and Amazon Leo are counted separately. Only awards at homes the FCC map lists without
-  terrestrial 100/20 count: states set BEAD eligibility on earlier maps and don't count unlicensed fixed wireless as
-  served, which this model does. So some awarded homes count as served here, and counting every award against the
-  unserved homes could pass 100%.
+  terrestrial 100/20 count: states set BEAD eligibility on earlier maps, and by default BEAD didn't count unlicensed
+  fixed wireless as service, which this model does. So some awarded homes count as served here, and counting every
+  award against the unserved homes could pass 100%.
 
 **Validation: what the comparison with Starlink's prices can and can't show.** Hasan (arXiv 2611.34050) priced
 Starlink at about 166,000 H3 resolution-6 cells in October to December 2026. By December, outside Alaska, Starlink
@@ -362,10 +362,11 @@ counties passed 100%. States set BEAD eligibility on earlier maps and their own 
 2026 map already lists terrestrial 100/20 at many awarded homes: 31% in Washington (36,819 of 117,938), 49% in
 Georgia (50,001 of 101,044) and 72% in California (138,939 of 192,363). Now only awards at homes the map lists as
 unserved count, a share over 100% stops the build, and window closing drops from 183 counties to 141. It isn't in the
-score, so no tier moved. Part of the 55% overall is a difference in definitions: BEAD doesn't count unlicensed
-fixed wireless as served, and this model does. In Washington, 15,713 of the 36,819 (43%) are served only by it, so
-the share there is probably too low; in Georgia only 4 are, and California wasn't checked. The rest isn't explained
-yet: some homes may have been built out since eligibility was set.
+score, so no tier moved. Part of the 55% overall is a difference in definitions: by default BEAD didn't count
+unlicensed fixed wireless as service (from June 2025 those providers could ask states to drop the homes they serve),
+and this model does. In Washington, 15,713 of the 36,819 (43%) are served only by it; in Georgia only 4 are, and
+California wasn't checked. Counting those homes as unserved would add them to both sides of the share, so it could
+move either way. The rest isn't explained yet: some homes may have been built out since eligibility was set.
 
 ## Attribution
 
