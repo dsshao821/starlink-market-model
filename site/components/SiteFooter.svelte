@@ -11,15 +11,12 @@
 		{ label: 'GitHub', href: AUTHOR.github, icon: ICONS.github },
 		{ label: 'LinkedIn', href: AUTHOR.linkedin, icon: ICONS.linkedin }
 	].filter((l) => l.href);
-	$: textLinks = [
-		{ label: 'Resume', href: AUTHOR.resume },
-		{ label: 'Source code', href: REPO_URL }
-	].filter((l) => l.href);
+	$: textLinks = [{ label: 'Resume', href: AUTHOR.resume }].filter((l) => l.href);
 </script>
 
 <footer class="site-footer print:hidden" aria-label="About this site">
 	<p class="byline">
-		<span>Built by <strong>{AUTHOR.name}</strong>, {AUTHOR.role}.</span>
+		<span>Built by <strong>{AUTHOR.name}</strong>. Find me here:</span>
 		{#each iconLinks as l}
 			<a class="icon-link" href={l.href} target="_blank" rel="noreferrer" aria-label="{AUTHOR.name} on {l.label}" title={l.label}>
 				<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d={l.icon} /></svg>
@@ -31,7 +28,7 @@
 	</p>
 	<p class="fine">
 		An independent project on public data. Not affiliated with or endorsed by SpaceX or Starlink.
-		Site made with <a href="https://evidence.dev" target="_blank" rel="noreferrer">Evidence</a>.
+		<a href={REPO_URL} target="_blank" rel="noreferrer">Source code</a> on GitHub. Site made with <a href="https://evidence.dev" target="_blank" rel="noreferrer">Evidence</a>.
 	</p>
 </footer>
 
