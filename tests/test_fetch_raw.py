@@ -43,7 +43,7 @@ def zip_bytes(name):
     return buf.getvalue()
 
 
-def fake_fcc(calls, token="secret-token", throttle_once=False, as_of="2026-06-30", list_rows=None):
+def fake_fcc(calls, token="secret-token", throttle_once=False, as_of=str(config()["fcc"]["as_of"]), list_rows=None):
     state = {"throttled": False}
 
     def handler(request: httpx.Request):
@@ -111,7 +111,7 @@ def test_a_429_is_waited_out(tmp_path, monkeypatch):
 @pytest.mark.parametrize("env, client_kw, msg", [
     ({}, {}, "Set FCC_USERNAME and FCC_API_TOKEN"),
     (ENV | {"FCC_API_TOKEN": "wrong"}, {}, "refused .*HTTP 401"),
-    (ENV, {"as_of": "2025-12-31"}, "fcc.as_of is 2026-06-30"),
+    (ENV, {"as_of": "2020-12-31"}, f"fcc.as_of is {config()['fcc']['as_of']}"),
     (ENV, {"list_rows": [{"file_id": "1", "category": "Provider", "technology_type": "Fixed Broadband"}]},
      "No state-level fixed broadband files for WA"),
 ])
@@ -123,7 +123,7 @@ def test_fetch_fcc_errors_are_plain(tmp_path, env, client_kw, msg):
 def test_an_error_page_is_not_saved_as_a_zip(tmp_path):
     def handler(request):
         if "listAsOfDates" in request.url.path:
-            return httpx.Response(200, json={"data": [{"data_type": "availability", "as_of_date": "2026-06-30"}]})
+            return httpx.Response(200, json={"data": [{"data_type": "availability", "as_of_date": str(config()["fcc"]["as_of"])}]})
         if "listAvailabilityData" in request.url.path:
             return httpx.Response(200, json={"data": listing()})
         return httpx.Response(200, content=b"<html>maintenance</html>")

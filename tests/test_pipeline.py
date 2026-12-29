@@ -56,20 +56,20 @@ def test_resolve_release_modes():
     assert (c.fcc_as_of, c.mode, c.capacity) == (str(cfg["fcc"]["as_of"]), "config", True)
     b = pipeline.resolve_release("2025-12-31", cfg)
     assert (b.mode, b.capacity, b.acs_vintage, b.key) == ("backfill", False, 2024, "release=2025-12-31")
-    latest = pipeline.resolve_release("latest", cfg, {"fcc": "2026-12-31", "acs": 2025, "ookla": (2026, 4)})
-    assert latest.overlay() == {"fcc": {"as_of": "2026-12-31"}, "acs": {"vintage": 2025},
-                                "ookla": {"year": 2026, "quarter": 4}}
+    latest = pipeline.resolve_release("latest", cfg, {"fcc": "2030-12-31", "acs": 2029, "ookla": (2030, 4)})
+    assert latest.overlay() == {"fcc": {"as_of": "2030-12-31"}, "acs": {"vintage": 2029},
+                                "ookla": {"year": 2030, "quarter": 4}}
     with pytest.raises(pipeline.PipelineError, match="--release takes"):
         pipeline.resolve_release("yesterday", cfg)
 
 
 def test_new_release_is_written_into_weights_with_comments_kept():
     text = CONFIG.read_text()
-    rel = pipeline.Release("2026-12-31", 2025, 2027, 1, "latest", True)
+    rel = pipeline.Release("2030-12-31", 2029, 2031, 1, "latest", True)
     new = pipeline.apply_release_to_weights(text, rel)
     old_cfg, new_cfg = yaml.safe_load(text), yaml.safe_load(new)
-    assert new_cfg["fcc"]["as_of"] == "2026-12-31" and new_cfg["acs"]["vintage"] == 2025
-    assert (new_cfg["ookla"]["year"], new_cfg["ookla"]["quarter"]) == (2027, 1)
+    assert new_cfg["fcc"]["as_of"] == "2030-12-31" and new_cfg["acs"]["vintage"] == 2029
+    assert (new_cfg["ookla"]["year"], new_cfg["ookla"]["quarter"]) == (2031, 1)
     for k in ("fcc", "acs", "ookla"):
         old_cfg.pop(k), new_cfg.pop(k)
     assert old_cfg == new_cfg                      # nothing else moved
@@ -168,7 +168,7 @@ def zip_of(name, text):
     return buf.getvalue()
 
 
-def fake_fcc(calls, rows=None, as_of="2026-06-30"):
+def fake_fcc(calls, rows=None, as_of=str(config()["fcc"]["as_of"])):
     rows = rows or summary_listing()
 
     def handler(req):
@@ -213,8 +213,8 @@ def test_fetch_summaries_saves_the_names_the_loader_reads(tmp_path, capsys):
 
 
 def test_fetch_summaries_checks_the_release(tmp_path):
-    with pytest.raises(FetchError, match="no availability release as of 2026-06-30"):
-        fetch_summaries.fetch_summaries(config(), ENV, fake_fcc([], as_of="2025-12-31"), root=tmp_path, pause=0)
+    with pytest.raises(FetchError, match=f"no availability release as of {config()['fcc']['as_of']}"):
+        fetch_summaries.fetch_summaries(config(), ENV, fake_fcc([], as_of="2020-12-31"), root=tmp_path, pause=0)
 
 
 # ---------------------------------------------------------------- contracts and schema drift
@@ -494,14 +494,14 @@ def test_the_latest_release_runs_capacity_export_and_checks(faked_steps, tmp_pat
     weights.write_text(CONFIG.read_text())
     monkeypatch.setattr(pipeline, "CONFIG", weights)
     monkeypatch.setattr(pipeline, "unzip_locations", lambda *a: None)
-    rel = pipeline.resolve_release("latest", config(), {"fcc": "2026-12-31", "acs": 2025, "ookla": (2026, 4)})
+    rel = pipeline.resolve_release("latest", config(), {"fcc": "2030-12-31", "acs": 2029, "ookla": (2030, 4)})
     m = pipeline.run_release(rel, dict(ENV), work_root=tmp_path / "build", checks=True)
     assert m["status"] == "built" and m["capacity_states"] == [s.upper() for s in config()["capacity"]["states"]]
     assert m["sources"]["celestrak_snapshot"] == "2026-12-28"
     for step in ("fetch_raw fcc", "fetch_raw bead", "locations", "capacity", "export_site", "sensitivity --write",
                  "freshness --write", "pytest", "mcp_eval"):
         assert step in faked_steps, step
-    assert yaml.safe_load(weights.read_text())["fcc"]["as_of"] == "2026-12-31"
+    assert yaml.safe_load(weights.read_text())["fcc"]["as_of"] == "2030-12-31"
     assert m["checks"] == {"unit tests": "passed", "MCP eval": "passed"}
 
 
@@ -598,7 +598,7 @@ def test_an_unmerged_latest_build_is_built_again(faked_steps, tmp_path, monkeypa
     weights.write_text(CONFIG.read_text())
     monkeypatch.setattr(pipeline, "CONFIG", weights)
     monkeypatch.setattr(pipeline, "unzip_locations", lambda *a: None)
-    rel = pipeline.resolve_release("latest", config(), {"fcc": "2026-12-31", "acs": 2025, "ookla": (2026, 4)})
+    rel = pipeline.resolve_release("latest", config(), {"fcc": "2030-12-31", "acs": 2029, "ookla": (2030, 4)})
     pipeline.run_release(rel, dict(ENV), builds=builds, work_root=tmp_path / "build")
     pipeline.place_partition(tmp_path / "build" / rel.key / "out", builds)
     merged = weights.read_text()
@@ -652,3 +652,18 @@ def test_a_first_fcc_refusal_is_tried_once_more(tmp_path):
     always = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(403)))
     with pytest.raises(FetchError, match="refused the list of release dates .HTTP 403"):
         fetch_summaries.fetch_summaries(config(), ENV, always, root=tmp_path, pause=0)
+
+
+def test_hold_counties_are_counted_once():
+    stats = {"tiers": {"Push": 10, "Grow": 8, "Low priority": 5}, "hold_from": {"Push": 3, "Grow": 1}}
+    assert pipeline.shown_tiers(stats) == {"Push": 7, "Grow": 7, "Low priority": 5, "Hold": 4}
+    assert pipeline.shown_tiers({"tiers": {"Push": 2}}) == {"Push": 2}
+
+
+def test_a_failed_release_lookup_writes_the_alert(tmp_path, monkeypatch):
+    def refused(cfg, env):
+        raise RuntimeError("HTTP 403")
+    monkeypatch.setattr(pipeline, "newest_releases", refused)
+    monkeypatch.setattr(pipeline, "BUILD_DIR", tmp_path)
+    assert pipeline.main(["run", "--release", "latest"]) == 1
+    assert "Couldn't look up the newest releases (RuntimeError): HTTP 403" in (tmp_path / "alert.md").read_text()

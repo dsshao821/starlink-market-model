@@ -414,6 +414,16 @@ def apply_release_to_weights(text: str, rel: Release) -> str:
 
 # ---------------------------------------------------------------- report
 
+def shown_tiers(stats: dict) -> dict:
+    """Tier counts as the site shows them. stats["tiers"] is the v1 score, which every release has and the
+    swing checks compare; counties the capacity model holds move from their v1 tier to Hold."""
+    held = stats.get("hold_from") or {}
+    out = {t: n - held.get(t, 0) for t, n in (stats.get("tiers") or {}).items()}
+    if held:
+        out["Hold"] = sum(held.values())
+    return out
+
+
 def report_markdown(m: dict) -> str:
     rel, src = m["release"], m["sources"]
     lines = [f"## Rebuild of FCC release {rel} ({m['mode']}): **{m['status']}**", "",
@@ -423,7 +433,7 @@ def report_markdown(m: dict) -> str:
                 else ". No capacity model in this build."), ""]
     stats = m.get("stats") or {}
     if stats.get("tiers"):
-        lines.append("Tiers: " + ", ".join(f"{t} {n:,}" for t, n in sorted(stats["tiers"].items(), key=lambda x: -x[1]))
+        lines.append("Tiers: " + ", ".join(f"{t} {n:,}" for t, n in sorted(shown_tiers(stats).items(), key=lambda x: -x[1]))
                      + f" ({stats.get('counties', 0):,} counties)")
         lines.append("")
     mv = m.get("movers")
@@ -636,7 +646,9 @@ def publishable(processed: Path, out: Path, states: list[str]) -> tuple[list[dic
         p = str(cap).replace("'", "''")
         cols = {r[0] for r in con.execute(f"DESCRIBE SELECT * FROM read_parquet('{p}')").fetchall()}
         if "tier" in cols:
-            stats["hold"] = con.execute(f"SELECT count(*) FROM read_parquet('{p}') WHERE tier = 'Hold'").fetchone()[0]
+            held = dict(con.execute(f"SELECT tier_v1, count(*) FROM read_parquet('{p}') WHERE tier = 'Hold' "
+                                    "GROUP BY 1").fetchall())
+            stats["hold"], stats["hold_from"] = sum(held.values()), held
     res: dict = {}
     for st in states:
         loc = processed / f"locations_{st.lower()}.parquet"
@@ -709,7 +721,7 @@ def write_index(builds: Path) -> Path:
     rows = []
     for p in sorted((builds / "releases").glob("release=*/manifest.json"), reverse=True):
         m = json.loads(p.read_text())
-        t = (m.get("stats") or {}).get("tiers") or {}
+        t = shown_tiers(m.get("stats") or {})
         rows.append({"release": m["release"], "mode": m.get("mode"), "status": m.get("status"),
                      "built_at": m.get("built_at"), "acs_vintage": m["sources"].get("acs_vintage"),
                      "ookla_quarter": m["sources"].get("ookla_quarter"),
@@ -815,7 +827,15 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         cfg = config()
-        latest = newest_releases(cfg, os.environ) if args.release == "latest" else None
+        latest = None
+        if args.release == "latest":
+            try:
+                latest = newest_releases(cfg, os.environ)
+            except Exception as e:
+                why = redact(f"Couldn't look up the newest releases ({type(e).__name__}): {e}", os.environ)
+                BUILD_DIR.mkdir(parents=True, exist_ok=True)
+                (BUILD_DIR / "alert.md").write_text(f"The automated rebuild stopped.\n\n```\n{why}\n```\n")
+                raise PipelineError(why) from None
         rel = resolve_release(args.release, cfg, latest)
         print(f"Release {rel.fcc_as_of} ({rel.mode}): {rel.sources()}; capacity model "
               f"{'for ' + ', '.join(cfg['capacity']['states']) if rel.capacity else 'skipped'}")
