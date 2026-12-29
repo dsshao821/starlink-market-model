@@ -4,7 +4,7 @@
 
 **Where should Starlink sell next, and where should it hold back?** A public, reproducible model that scores US counties (and, in Washington and Georgia, Starlink-cell-sized hexes) on unmet demand, ability to pay, competition and likely network capacity.
 
-> Unofficial personal project. Not affiliated with or endorsed by SpaceX or Starlink.
+> Unofficial personal project by Dan Shao, data engineer ([GitHub](https://github.com/dsshao821)). Not affiliated with or endorsed by SpaceX or Starlink.
 > This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.
 
 ## Takeaway

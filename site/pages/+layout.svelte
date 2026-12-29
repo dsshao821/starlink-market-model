@@ -5,6 +5,8 @@
 	import { base } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { TIER_COLORS } from '../components/tierColors.js';
+	import { AUTHOR, REPO_URL } from '../components/author.js';
+	import SiteFooter from '../components/SiteFooter.svelte';
 	export let data;
 
 	// open on screens wide enough for the sidebar, collapsed on small ones so it doesn't cover the page
@@ -14,8 +16,17 @@
 	});
 </script>
 
-<EvidenceDefaultLayout {data}>
-	<slot slot="content" />
+<!-- The header names the site and its author in place of the Evidence logo; the GitHub icon opens the repo. -->
+<EvidenceDefaultLayout
+	{data}
+	title="Starlink market model by {AUTHOR.name}"
+	githubRepo={REPO_URL}
+	builtWithEvidence={false}
+>
+	<svelte:fragment slot="content">
+		<slot />
+		<SiteFooter />
+	</svelte:fragment>
 </EvidenceDefaultLayout>
 
 <!--
