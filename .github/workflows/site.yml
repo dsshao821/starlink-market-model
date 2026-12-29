@@ -1,6 +1,7 @@
 # Builds the Evidence site on pull requests, on manual runs and on pushes to main that change
-# the site (anything under site/, including the committed data, or this file). A push that only
-# touches the README, the pipeline code or the MCP server doesn't rebuild the site.
+# the site (anything under site/, including the committed data, or this file) or the MCP code the
+# homepage's example answers come from. A push that only touches the README or the pipeline code
+# doesn't rebuild the site.
 # Two repo variables (Settings > Secrets and variables > Actions > Variables) control it:
 #   SITE_PUBLISH      "true" lets a run on main deploy to GitHub Pages. Anything else
 #                     (or unset) means the site is built as a check but never published.
@@ -18,6 +19,11 @@ on:
     paths:
       - "site/**"
       - ".github/workflows/site.yml"
+      # the homepage's MCP example answers are generated at build time from these
+      - "src/smm/site_examples.py"
+      - "src/smm/mcp_data.py"
+      - "src/smm/mcp_server.py"
+      - "src/smm/hold.py"
   pull_request:
   workflow_dispatch:
 
@@ -44,11 +50,20 @@ jobs:
             echo "sample=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - if: steps.data.outputs.sample == 'true'
-        uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v5
 
       - if: steps.data.outputs.sample == 'true'
         run: uv run python -m smm.site_sample
+
+      # The homepage's MCP examples: ask the real MCP server on the same data the map is built from.
+      # On made-up counties there is nothing true to ask, so the section is left out.
+      - name: MCP example answers
+        run: |
+          if [ "${{ steps.data.outputs.sample }}" = "true" ]; then
+            uv run python -m smm.site_examples --empty
+          else
+            uv run python -m smm.site_examples
+          fi
 
       - uses: actions/setup-node@v4
         with:

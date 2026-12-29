@@ -99,7 +99,7 @@ make site-dev                 # preview at http://localhost:3000/starlink-market
 
 `make site-data` writes `site/sources/counties/county_score.csv`, `site/sources/meta/build_info.csv` and `site/static/counties.geojson`. Commit those three files so GitHub can build the site without the pipeline. `make site-sample` writes made-up counties instead, for checking page changes; don't commit that output.
 
-GitHub Actions builds the site on every pull request, every manual run and every push to main that changes something under `site/` (`.github/workflows/site.yml`). A push that only changes the README or the code doesn't rebuild it. Two repo variables (Settings > Secrets and variables > Actions > Variables) control publishing:
+GitHub Actions builds the site on every pull request, every manual run and every push to main that changes something under `site/` or the MCP code behind the homepage's example answers (`.github/workflows/site.yml`). A push that only changes the README or the pipeline code doesn't rebuild it. Two repo variables (Settings > Secrets and variables > Actions > Variables) control publishing:
 
 | Variable | Value | Effect |
 | --- | --- | --- |
@@ -136,6 +136,8 @@ A small, read-only [MCP](https://modelcontextprotocol.io) server lets Claude (or
 ![Claude Code answering three questions through the MCP server: Texas Push counties, why Okanogan County is Low priority, and Baltimore](docs/mcp-demo.gif)
 
 <sub>Recorded with [VHS](https://github.com/charmbracelet/vhs) from `docs/mcp-demo.tape` (`vhs docs/mcp-demo.tape`), then trimmed: each wait for an answer is cut to one second and the typing plays at double speed. Answers vary a little between runs; the numbers come from the tools.</sub>
+
+The site's homepage shows four example answers from three of its tools (`explain_area` twice, `competitor_view` and `what_if`), because the server doesn't run on the site. They're made at build time: `make site-examples` (run by `make site-dev`, `make site` and the site workflow) asks the real server the questions in `src/smm/site_examples.py` on the same site data the map uses, and writes `site/components/mcpExamples.json`, which isn't committed. Each county question names the tier it expects, and the build and tests stop if a rebuild moves that county.
 
 | Tool | Input | Returns |
 | --- | --- | --- |

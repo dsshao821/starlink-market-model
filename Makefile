@@ -94,13 +94,19 @@ site-data:
 site-sample:
 	uv run python -m smm.site_sample
 
+# The homepage's MCP examples: asks the real MCP server a few questions on the site data and writes
+# site/components/mcpExamples.json (git-ignored). site-dev and site run it, so the answers always match the data.
+.PHONY: site-examples
+site-examples:
+	uv run python -m smm.site_examples
+
 site-install:
 	cd site && npm ci
 
-site-dev:
+site-dev: site-examples
 	cd site && npm run sources && npm run dev
 
-site:
+site: site-examples
 	cd site && npm run sources && npm run build
 
 # Weekend 8: move each weight and capacity assumption 20% down and up (and all of them at once, 200 random
