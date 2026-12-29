@@ -426,6 +426,8 @@ def test_a_broken_contract_stops_before_the_build_and_writes_the_alert(faked_ste
     assert faked_steps == ["fetch_summaries"]
     alert = (tmp_path / "build" / "alert.md").read_text()
     assert "Missing required columns ['technology']" in alert
+    report = (tmp_path / "build" / rel.key / "out" / "report.md").read_text()
+    assert "### Why it stopped" in report and "broke its contract" in report
     out = tmp_path / "build" / rel.key / "out"
     assert (out / "FAILED").exists() and json.loads((out / "manifest.json").read_text())["status"] == "failed"
     with pytest.raises(pipeline.PipelineError, match="isn't a finished build"):

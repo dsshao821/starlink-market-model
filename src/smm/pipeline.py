@@ -416,6 +416,8 @@ def report_markdown(m: dict) -> str:
         else:
             lines.append("No county changed tier against the committed site data.")
         lines.append("")
+    if m.get("error"):
+        lines += ["### Why it stopped", "", "```", m["error"][:4000], "```", ""]
     findings = m.get("findings", [])
     if findings:
         lines += ["### Contracts, schema drift and quality", "", contracts.summarize(findings), ""]
@@ -786,6 +788,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except PipelineError as e:
         print(f"\nStopped: {e}", file=sys.stderr)
+        if os.environ.get("GITHUB_ACTIONS"):   # an annotation, so the reason shows on the run's page and checks
+            text = str(e)[:2000].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+            print(f"::error title=Rebuild stopped::{text}")
         _gh_output(status="failed")
         return 1
 
