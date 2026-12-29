@@ -3332,7 +3332,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 08095,"Townes Telecommunications, Inc.",terrestrial,False,0.368
 08095,Verizon Communications Inc.,terrestrial,True,0.237
 08095,"Inventive Wireless of Nebraska, LLC",terrestrial,False,0.045
-08095,"Great Plains Communications, Inc.",terrestrial,False,0.001
+08095,"Rightfiber Holdings, LLC",terrestrial,False,0.001
 08095,EchoStar Corporation,gso_satellite,False,1.0
 08095,Space Exploration Technologies Corp.,starlink,False,1.0
 08095,"Viasat, Inc.",gso_satellite,False,1.0
@@ -3500,7 +3500,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 08123,AT&T Inc.,terrestrial,True,0.366
 08123,"Smiling J, LLC",terrestrial,False,0.204
 08123,"Telephone and Data Systems, Inc.",terrestrial,False,0.129
-08123,"Inventive Wireless of Nebraska, LLC",terrestrial,False,0.08
+08123,"Ascent Broadband, LLC",terrestrial,False,0.105
 08123,EchoStar Corporation,gso_satellite,False,1.0
 08123,Space Exploration Technologies Corp.,starlink,False,1.0
 08123,"Viasat, Inc.",gso_satellite,False,0.373
@@ -10882,7 +10882,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 20089,North Central Kansas Community Network,terrestrial,False,0.045
 20089,"Kansas Broadband Internet, Inc.",terrestrial,False,0.036
 20089,AT&T Inc.,terrestrial,True,0.005
-20089,"Great Plains Communications, Inc.",terrestrial,False,0.002
+20089,"Rightfiber Holdings, LLC",terrestrial,False,0.002
 20089,"NE Colorado Cellular, Inc.",terrestrial,False,0.0
 20089,EchoStar Corporation,gso_satellite,False,1.0
 20089,Space Exploration Technologies Corp.,starlink,False,1.0
@@ -11268,7 +11268,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 20157,LICT Corporation,terrestrial,False,0.224
 20157,Rural Telephone Service Company,terrestrial,False,0.15
 20157,North Central Kansas Community Network,terrestrial,False,0.092
-20157,"Great Plains Communications, Inc.",terrestrial,False,0.017
+20157,"Rightfiber Holdings, LLC",terrestrial,False,0.018
 20157,"Kansas Broadband Internet, Inc.",terrestrial,False,0.014
 20157,EchoStar Corporation,gso_satellite,False,1.0
 20157,Space Exploration Technologies Corp.,starlink,False,1.0
@@ -11411,7 +11411,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 20183,"T-Mobile USA, Inc.",terrestrial,True,0.316
 20183,AT&T Inc.,terrestrial,True,0.314
 20183,Verizon Communications Inc.,terrestrial,True,0.114
-20183,"Great Plains Communications, Inc.",terrestrial,False,0.008
+20183,"Rightfiber Holdings, LLC",terrestrial,False,0.008
 20183,EchoStar Corporation,gso_satellite,False,1.0
 20183,Space Exploration Technologies Corp.,starlink,False,1.0
 20183,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19009,14 +19009,14 @@ county_fips,provider,kind,wireless_carrier,coverage
 31001,"Viasat, Inc.",gso_satellite,False,1.0
 31003,"JAB Wireless, Inc.",terrestrial,False,0.599
 31003,"Midstates Data Transport, LLC",terrestrial,False,0.596
+31003,"Rightfiber Holdings, LLC",terrestrial,False,0.499
 31003,Frontier Communications Corporation,terrestrial,False,0.297
-31003,"Rightfiber Holdings, LLC",terrestrial,False,0.254
-31003,"Great Plains Communications, Inc.",terrestrial,False,0.245
 31003,"T-Mobile USA, Inc.",terrestrial,True,0.235
 31003,Northeast Nebraska Telephone Company,terrestrial,False,0.149
 31003,Plainview Telephone Company Inc.,terrestrial,False,0.101
 31003,AMG Technology Investment Group LLC,terrestrial,False,0.061
 31003,"Cable One, Inc.",terrestrial,False,0.042
+31003,Alpine Connective LLC,terrestrial,False,0.017
 31003,EchoStar Corporation,gso_satellite,False,1.0
 31003,Space Exploration Technologies Corp.,starlink,False,1.0
 31003,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19049,10 +19049,9 @@ county_fips,provider,kind,wireless_carrier,coverage
 31011,"T-Mobile USA, Inc.",terrestrial,True,0.528
 31011,"Mega Broadband Investments Holdings, LLC",terrestrial,False,0.512
 31011,AMG Technology Investment Group LLC,terrestrial,False,0.383
-31011,"Great Plains Communications, Inc.",terrestrial,False,0.278
+31011,"Rightfiber Holdings, LLC",terrestrial,False,0.304
 31011,Frontier Communications Corporation,terrestrial,False,0.271
 31011,"NE Colorado Cellular, Inc.",terrestrial,False,0.061
-31011,"Rightfiber Holdings, LLC",terrestrial,False,0.027
 31011,"JAB Wireless, Inc.",terrestrial,False,0.012
 31011,EchoStar Corporation,gso_satellite,False,1.0
 31011,Space Exploration Technologies Corp.,starlink,False,1.0
@@ -19087,7 +19086,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31017,Northeast Nebraska Telephone Company,terrestrial,False,0.204
 31017,Verizon Communications Inc.,terrestrial,True,0.158
 31017,"NE Colorado Cellular, Inc.",terrestrial,False,0.05
-31017,"Rightfiber Holdings, LLC",terrestrial,False,0.02
+31017,"Rightfiber Holdings, LLC",terrestrial,False,0.021
 31017,Warp Networks Inc.,terrestrial,False,0.006
 31017,AT&T Inc.,terrestrial,True,0.005
 31017,EchoStar Corporation,gso_satellite,False,1.0
@@ -19100,7 +19099,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31019,Verizon Communications Inc.,terrestrial,True,0.662
 31019,Frontier Communications Corporation,terrestrial,False,0.45
 31019,AT&T Inc.,terrestrial,True,0.411
-31019,"Rightfiber Holdings, LLC",terrestrial,False,0.149
+31019,"Rightfiber Holdings, LLC",terrestrial,False,0.151
 31019,The Nebraska Central Telephone Co.,terrestrial,False,0.123
 31019,"Prairie Hills Wireless, LLC",terrestrial,False,0.11
 31019,EchoStar Corporation,gso_satellite,False,1.0
@@ -19109,7 +19108,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31021,"Lumen Technologies, Inc.",terrestrial,False,0.567
 31021,"T-Mobile USA, Inc.",terrestrial,True,0.561
 31021,"Midstates Data Transport, LLC",terrestrial,False,0.509
-31021,"Rightfiber Holdings, LLC",terrestrial,False,0.41
+31021,"Rightfiber Holdings, LLC",terrestrial,False,0.427
 31021,"Skywave Wireless, Inc.",terrestrial,False,0.253
 31021,"JAB Wireless, Inc.",terrestrial,False,0.232
 31021,Verizon Communications Inc.,terrestrial,True,0.221
@@ -19147,18 +19146,18 @@ county_fips,provider,kind,wireless_carrier,coverage
 31025,"Viasat, Inc.",gso_satellite,False,1.0
 31027,"T-Mobile USA, Inc.",terrestrial,True,0.503
 31027,"Hartington Telecommunications Co., Inc.",terrestrial,False,0.441
+31027,"Rightfiber Holdings, LLC",terrestrial,False,0.374
 31027,Verizon Communications Inc.,terrestrial,True,0.348
-31027,"Great Plains Communications, Inc.",terrestrial,False,0.258
 31027,"Lumen Technologies, Inc.",terrestrial,False,0.234
 31027,Alpine Connective LLC,terrestrial,False,0.18
 31027,Northeast Nebraska Telephone Company,terrestrial,False,0.124
-31027,"Rightfiber Holdings, LLC",terrestrial,False,0.12
 31027,"Cable One, Inc.",terrestrial,False,0.103
 31027,"B-Y Internet, LLC",terrestrial,False,0.061
+31027,AMG Technology Investment Group LLC,terrestrial,False,0.051
 31027,EchoStar Corporation,gso_satellite,False,1.0
 31027,Space Exploration Technologies Corp.,starlink,False,1.0
 31027,"Viasat, Inc.",gso_satellite,False,1.0
-31029,"Great Plains Communications, Inc.",terrestrial,False,0.736
+31029,"Rightfiber Holdings, LLC",terrestrial,False,0.736
 31029,"Inventive Wireless of Nebraska, LLC",terrestrial,False,0.68
 31029,"T-Mobile USA, Inc.",terrestrial,True,0.574
 31029,Allo Communications LLC,terrestrial,False,0.456
@@ -19172,10 +19171,9 @@ county_fips,provider,kind,wireless_carrier,coverage
 31031,"Lumen Technologies, Inc.",terrestrial,False,0.547
 31031,Allo Communications LLC,terrestrial,False,0.499
 31031,Verizon Communications Inc.,terrestrial,True,0.467
-31031,"Great Plains Communications, Inc.",terrestrial,False,0.178
+31031,"Rightfiber Holdings, LLC",terrestrial,False,0.241
 31031,"Consolidated Companies, Inc.",terrestrial,False,0.102
 31031,"T-Mobile USA, Inc.",terrestrial,True,0.07
-31031,"Rightfiber Holdings, LLC",terrestrial,False,0.063
 31031,"NE Colorado Cellular, Inc.",terrestrial,False,0.051
 31031,AT&T Inc.,terrestrial,True,0.022
 31031,Three River Telco,terrestrial,False,0.011
@@ -19228,22 +19226,22 @@ county_fips,provider,kind,wireless_carrier,coverage
 31039,"T-Mobile USA, Inc.",terrestrial,True,0.511
 31039,"Lumen Technologies, Inc.",terrestrial,False,0.405
 31039,"Midstates Data Transport, LLC",terrestrial,False,0.328
-31039,"Great Plains Communications, Inc.",terrestrial,False,0.266
+31039,"Rightfiber Holdings, LLC",terrestrial,False,0.271
 31039,AT&T Inc.,terrestrial,True,0.126
 31039,AMG Technology Investment Group LLC,terrestrial,False,0.111
 31039,EchoStar Corporation,gso_satellite,False,1.0
 31039,Space Exploration Technologies Corp.,starlink,False,1.0
 31039,"Viasat, Inc.",gso_satellite,False,1.0
 31041,"T-Mobile USA, Inc.",terrestrial,True,0.571
+31041,"Rightfiber Holdings, LLC",terrestrial,False,0.556
 31041,AMG Technology Investment Group LLC,terrestrial,False,0.36
-31041,"Rightfiber Holdings, LLC",terrestrial,False,0.317
 31041,"Lumen Technologies, Inc.",terrestrial,False,0.316
 31041,Verizon Communications Inc.,terrestrial,True,0.278
 31041,The Nebraska Central Telephone Co.,terrestrial,False,0.255
-31041,"Great Plains Communications, Inc.",terrestrial,False,0.239
 31041,"Consolidated Companies, Inc.",terrestrial,False,0.098
 31041,"NE Colorado Cellular, Inc.",terrestrial,False,0.028
 31041,Cozad Telephone Company,terrestrial,False,0.001
+31041,"JAB Wireless, Inc.",terrestrial,False,0.001
 31041,EchoStar Corporation,gso_satellite,False,1.0
 31041,Space Exploration Technologies Corp.,starlink,False,1.0
 31041,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19256,18 +19254,17 @@ county_fips,provider,kind,wireless_carrier,coverage
 31043,AT&T Inc.,terrestrial,True,0.368
 31043,Hawkeye Topco Holdings LLC,terrestrial,False,0.339
 31043,Northeast Nebraska Telephone Company,terrestrial,False,0.171
-31043,"Rightfiber Holdings, LLC",terrestrial,False,0.043
+31043,"Rightfiber Holdings, LLC",terrestrial,False,0.044
 31043,EchoStar Corporation,gso_satellite,False,1.0
 31043,Space Exploration Technologies Corp.,starlink,False,1.0
 31043,"Viasat, Inc.",gso_satellite,False,1.0
 31045,"Lumen Technologies, Inc.",terrestrial,False,0.768
 31045,Verizon Communications Inc.,terrestrial,True,0.64
 31045,"T-Mobile USA, Inc.",terrestrial,True,0.526
-31045,"Rightfiber Holdings, LLC",terrestrial,False,0.423
+31045,"Rightfiber Holdings, LLC",terrestrial,False,0.434
 31045,Hemingford Cooperative Telephone Company,terrestrial,False,0.332
 31045,AT&T Inc.,terrestrial,True,0.083
 31045,"NE Colorado Cellular, Inc.",terrestrial,False,0.063
-31045,"Great Plains Communications, Inc.",terrestrial,False,0.011
 31045,"Golden West Telecommunications Cooperative, Inc.",terrestrial,False,0.001
 31045,EchoStar Corporation,gso_satellite,False,1.0
 31045,Space Exploration Technologies Corp.,starlink,False,1.0
@@ -19279,7 +19276,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31047,"Nedelco, Inc.",terrestrial,False,0.624
 31047,"Lumen Technologies, Inc.",terrestrial,False,0.513
 31047,"JAB Wireless, Inc.",terrestrial,False,0.438
-31047,"Rightfiber Holdings, LLC",terrestrial,False,0.335
+31047,"Rightfiber Holdings, LLC",terrestrial,False,0.345
 31047,AT&T Inc.,terrestrial,True,0.249
 31047,Cozad Telephone Company,terrestrial,False,0.232
 31047,EchoStar Corporation,gso_satellite,False,1.0
@@ -19299,15 +19296,15 @@ county_fips,provider,kind,wireless_carrier,coverage
 31049,Space Exploration Technologies Corp.,starlink,False,1.0
 31049,"Viasat, Inc.",gso_satellite,False,1.0
 31051,Northeast Nebraska Telephone Company,terrestrial,False,0.446
+31051,"Rightfiber Holdings, LLC",terrestrial,False,0.29
 31051,"Lumen Technologies, Inc.",terrestrial,False,0.236
-31051,"Great Plains Communications, Inc.",terrestrial,False,0.229
 31051,"T-Mobile USA, Inc.",terrestrial,True,0.214
 31051,Verizon Communications Inc.,terrestrial,True,0.169
 31051,Allo Communications LLC,terrestrial,False,0.151
-31051,"Rightfiber Holdings, LLC",terrestrial,False,0.061
 31051,AT&T Inc.,terrestrial,True,0.043
 31051,AMG Technology Investment Group LLC,terrestrial,False,0.033
 31051,"NE Colorado Cellular, Inc.",terrestrial,False,0.01
+31051,"JAB Wireless, Inc.",terrestrial,False,0.003
 31051,EchoStar Corporation,gso_satellite,False,1.0
 31051,Space Exploration Technologies Corp.,starlink,False,1.0
 31051,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19320,7 +19317,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31053,AT&T Inc.,terrestrial,True,0.467
 31053,"Midstates Data Transport, LLC",terrestrial,False,0.224
 31053,"JAB Wireless, Inc.",terrestrial,False,0.205
-31053,"Great Plains Communications, Inc.",terrestrial,False,0.151
+31053,"Rightfiber Holdings, LLC",terrestrial,False,0.188
 31053,EchoStar Corporation,gso_satellite,False,1.0
 31053,Space Exploration Technologies Corp.,starlink,False,1.0
 31053,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19341,7 +19338,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31057,"T-Mobile USA, Inc.",terrestrial,True,0.526
 31057,Verizon Communications Inc.,terrestrial,True,0.339
 31057,"NE Colorado Cellular, Inc.",terrestrial,False,0.049
-31057,"Great Plains Communications, Inc.",terrestrial,False,0.015
+31057,"Rightfiber Holdings, LLC",terrestrial,False,0.015
 31057,"Inventive Wireless of Nebraska, LLC",terrestrial,False,0.005
 31057,EchoStar Corporation,gso_satellite,False,1.0
 31057,Space Exploration Technologies Corp.,starlink,False,1.0
@@ -19366,7 +19363,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31061,"Mega Broadband Investments Holdings, LLC",terrestrial,False,0.272
 31061,Verizon Communications Inc.,terrestrial,True,0.225
 31061,Charter Communications,terrestrial,False,0.096
-31061,"Great Plains Communications, Inc.",terrestrial,False,0.083
+31061,"Rightfiber Holdings, LLC",terrestrial,False,0.09
 31061,"Pinpoint Holdings, Inc.",terrestrial,False,0.059
 31061,"JAB Wireless, Inc.",terrestrial,False,0.056
 31061,EchoStar Corporation,gso_satellite,False,1.0
@@ -19379,7 +19376,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31063,"JAB Wireless, Inc.",terrestrial,False,0.137
 31063,"Pinpoint Holdings, Inc.",terrestrial,False,0.121
 31063,AMG Technology Investment Group LLC,terrestrial,False,0.089
-31063,"Great Plains Communications, Inc.",terrestrial,False,0.022
+31063,"Rightfiber Holdings, LLC",terrestrial,False,0.022
 31063,"Inventive Wireless of Nebraska, LLC",terrestrial,False,0.008
 31063,AT&T Inc.,terrestrial,True,0.005
 31063,EchoStar Corporation,gso_satellite,False,1.0
@@ -19455,7 +19452,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31077,The Nebraska Central Telephone Co.,terrestrial,False,0.219
 31077,Center Cable TV,terrestrial,False,0.199
 31077,"Mega Broadband Investments Holdings, LLC",terrestrial,False,0.195
-31077,"Great Plains Communications, Inc.",terrestrial,False,0.137
+31077,"Rightfiber Holdings, LLC",terrestrial,False,0.16
 31077,Frontier Communications Corporation,terrestrial,False,0.123
 31077,AMG Technology Investment Group LLC,terrestrial,False,0.034
 31077,"NE Colorado Cellular, Inc.",terrestrial,False,0.032
@@ -19495,13 +19492,13 @@ county_fips,provider,kind,wireless_carrier,coverage
 31083,Frontier Communications Corporation,terrestrial,False,0.415
 31083,"Mega Broadband Investments Holdings, LLC",terrestrial,False,0.255
 31083,"JAB Wireless, Inc.",terrestrial,False,0.222
-31083,"Great Plains Communications, Inc.",terrestrial,False,0.083
+31083,"Rightfiber Holdings, LLC",terrestrial,False,0.084
 31083,AMG Technology Investment Group LLC,terrestrial,False,0.05
 31083,"Lumen Technologies, Inc.",terrestrial,False,0.042
 31083,EchoStar Corporation,gso_satellite,False,1.0
 31083,Space Exploration Technologies Corp.,starlink,False,1.0
 31083,"Viasat, Inc.",gso_satellite,False,1.0
-31085,"Great Plains Communications, Inc.",terrestrial,False,0.735
+31085,"Rightfiber Holdings, LLC",terrestrial,False,0.735
 31085,"T-Mobile USA, Inc.",terrestrial,True,0.277
 31085,"Inventive Wireless of Nebraska, LLC",terrestrial,False,0.114
 31085,"Consolidated Companies, Inc.",terrestrial,False,0.095
@@ -19512,7 +19509,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31085,EchoStar Corporation,gso_satellite,False,1.0
 31085,Space Exploration Technologies Corp.,starlink,False,1.0
 31085,"Viasat, Inc.",gso_satellite,False,1.0
-31087,"Great Plains Communications, Inc.",terrestrial,False,0.654
+31087,"Rightfiber Holdings, LLC",terrestrial,False,0.654
 31087,"Inventive Wireless of Nebraska, LLC",terrestrial,False,0.603
 31087,"T-Mobile USA, Inc.",terrestrial,True,0.208
 31087,Verizon Communications Inc.,terrestrial,True,0.208
@@ -19520,7 +19517,6 @@ county_fips,provider,kind,wireless_carrier,coverage
 31087,BW Telcom,terrestrial,False,0.01
 31087,AMG Technology Investment Group LLC,terrestrial,False,0.006
 31087,AT&T Inc.,terrestrial,True,0.001
-31087,"Rightfiber Holdings, LLC",terrestrial,False,0.001
 31087,EchoStar Corporation,gso_satellite,False,1.0
 31087,Space Exploration Technologies Corp.,starlink,False,1.0
 31087,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19530,7 +19526,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31089,"Lumen Technologies, Inc.",terrestrial,False,0.445
 31089,Verizon Communications Inc.,terrestrial,True,0.414
 31089,Three River Telco,terrestrial,False,0.33
-31089,"Rightfiber Holdings, LLC",terrestrial,False,0.146
+31089,"Rightfiber Holdings, LLC",terrestrial,False,0.238
 31089,"Hanson Communications, Inc.",terrestrial,False,0.124
 31089,"K & M Telephone Company, Inc.",terrestrial,False,0.101
 31089,Northeast Nebraska Telephone Company,terrestrial,False,0.099
@@ -19540,7 +19536,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31091,"Consolidated Companies, Inc.",terrestrial,False,0.97
 31091,"T-Mobile USA, Inc.",terrestrial,True,0.595
 31091,"NE Colorado Cellular, Inc.",terrestrial,False,0.083
-31091,"Great Plains Communications, Inc.",terrestrial,False,0.026
+31091,"Rightfiber Holdings, LLC",terrestrial,False,0.026
 31091,EchoStar Corporation,gso_satellite,False,1.0
 31091,Space Exploration Technologies Corp.,starlink,False,1.0
 31091,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19551,7 +19547,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31093,Charter Communications,terrestrial,False,0.334
 31093,The Nebraska Central Telephone Co.,terrestrial,False,0.261
 31093,"Prairie Hills Wireless, LLC",terrestrial,False,0.115
-31093,"Great Plains Communications, Inc.",terrestrial,False,0.031
+31093,"Rightfiber Holdings, LLC",terrestrial,False,0.037
 31093,"NE Colorado Cellular, Inc.",terrestrial,False,0.031
 31093,Kelly Supply Company,terrestrial,False,0.019
 31093,EchoStar Corporation,gso_satellite,False,1.0
@@ -19586,13 +19582,13 @@ county_fips,provider,kind,wireless_carrier,coverage
 31099,AMG Technology Investment Group LLC,terrestrial,False,0.656
 31099,"T-Mobile USA, Inc.",terrestrial,True,0.635
 31099,Charter Communications,terrestrial,False,0.554
+31099,"Rightfiber Holdings, LLC",terrestrial,False,0.523
 31099,"Lumen Technologies, Inc.",terrestrial,False,0.486
-31099,"Rightfiber Holdings, LLC",terrestrial,False,0.461
 31099,Verizon Communications Inc.,terrestrial,True,0.454
 31099,"JAB Wireless, Inc.",terrestrial,False,0.414
 31099,Glenwood Telephone Membership Corp.,terrestrial,False,0.244
-31099,"Great Plains Communications, Inc.",terrestrial,False,0.062
 31099,"NE Colorado Cellular, Inc.",terrestrial,False,0.034
+31099,The Nebraska Central Telephone Co.,terrestrial,False,0.025
 31099,EchoStar Corporation,gso_satellite,False,1.0
 31099,Space Exploration Technologies Corp.,starlink,False,1.0
 31099,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19631,7 +19627,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31105,EchoStar Corporation,gso_satellite,False,1.0
 31105,Space Exploration Technologies Corp.,starlink,False,1.0
 31105,"Viasat, Inc.",gso_satellite,False,0.983
-31107,"Great Plains Communications, Inc.",terrestrial,False,0.891
+31107,"Rightfiber Holdings, LLC",terrestrial,False,0.891
 31107,"T-Mobile USA, Inc.",terrestrial,True,0.219
 31107,Alpine Connective LLC,terrestrial,False,0.156
 31107,Verizon Communications Inc.,terrestrial,True,0.125
@@ -19670,10 +19666,9 @@ county_fips,provider,kind,wireless_carrier,coverage
 31111,EchoStar Corporation,gso_satellite,False,1.0
 31111,Space Exploration Technologies Corp.,starlink,False,1.0
 31111,"Viasat, Inc.",gso_satellite,False,1.0
-31113,"Great Plains Communications, Inc.",terrestrial,False,0.906
+31113,"Rightfiber Holdings, LLC",terrestrial,False,0.908
 31113,"T-Mobile USA, Inc.",terrestrial,True,0.438
 31113,"Consolidated Companies, Inc.",terrestrial,False,0.02
-31113,"Rightfiber Holdings, LLC",terrestrial,False,0.002
 31113,EchoStar Corporation,gso_satellite,False,1.0
 31113,Space Exploration Technologies Corp.,starlink,False,1.0
 31113,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19685,7 +19680,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31115,EchoStar Corporation,gso_satellite,False,1.0
 31115,Space Exploration Technologies Corp.,starlink,False,1.0
 31115,"Viasat, Inc.",gso_satellite,False,1.0
-31117,"Great Plains Communications, Inc.",terrestrial,False,0.587
+31117,"Rightfiber Holdings, LLC",terrestrial,False,0.587
 31117,"T-Mobile USA, Inc.",terrestrial,True,0.399
 31117,"NE Colorado Cellular, Inc.",terrestrial,False,0.031
 31117,Glenwood Telephone Membership Corp.,terrestrial,False,0.028
@@ -19715,7 +19710,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31121,AMG Technology Investment Group LLC,terrestrial,False,0.322
 31121,Northeast Nebraska Telephone Company,terrestrial,False,0.135
 31121,"JAB Wireless, Inc.",terrestrial,False,0.132
-31121,"Great Plains Communications, Inc.",terrestrial,False,0.118
+31121,"Rightfiber Holdings, LLC",terrestrial,False,0.119
 31121,Frontier Communications Corporation,terrestrial,False,0.047
 31121,EchoStar Corporation,gso_satellite,False,1.0
 31121,Space Exploration Technologies Corp.,starlink,False,1.0
@@ -19740,7 +19735,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31125,"T-Mobile USA, Inc.",terrestrial,True,0.361
 31125,"JAB Wireless, Inc.",terrestrial,False,0.234
 31125,Frontier Communications Corporation,terrestrial,False,0.211
-31125,"Great Plains Communications, Inc.",terrestrial,False,0.106
+31125,"Rightfiber Holdings, LLC",terrestrial,False,0.108
 31125,AMG Technology Investment Group LLC,terrestrial,False,0.091
 31125,Verizon Communications Inc.,terrestrial,True,0.01
 31125,EchoStar Corporation,gso_satellite,False,1.0
@@ -19766,8 +19761,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31129,"T-Mobile USA, Inc.",terrestrial,True,0.132
 31129,Verizon Communications Inc.,terrestrial,True,0.131
 31129,"NE Colorado Cellular, Inc.",terrestrial,False,0.104
-31129,"Great Plains Communications, Inc.",terrestrial,False,0.009
-31129,"Rightfiber Holdings, LLC",terrestrial,False,0.009
+31129,"Rightfiber Holdings, LLC",terrestrial,False,0.018
 31129,EchoStar Corporation,gso_satellite,False,1.0
 31129,Space Exploration Technologies Corp.,starlink,False,1.0
 31129,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19797,13 +19791,12 @@ county_fips,provider,kind,wireless_carrier,coverage
 31133,Space Exploration Technologies Corp.,starlink,False,1.0
 31133,"Viasat, Inc.",gso_satellite,False,1.0
 31135,"Inventive Wireless of Nebraska, LLC",terrestrial,False,0.628
-31135,"Great Plains Communications, Inc.",terrestrial,False,0.603
+31135,"Rightfiber Holdings, LLC",terrestrial,False,0.605
 31135,"T-Mobile USA, Inc.",terrestrial,True,0.399
 31135,"Consolidated Companies, Inc.",terrestrial,False,0.168
 31135,"ITC Broadband Operating, LLC",terrestrial,False,0.096
 31135,"NE Colorado Cellular, Inc.",terrestrial,False,0.041
 31135,Arapahoe Telephone Company,terrestrial,False,0.012
-31135,"Rightfiber Holdings, LLC",terrestrial,False,0.003
 31135,EchoStar Corporation,gso_satellite,False,1.0
 31135,Space Exploration Technologies Corp.,starlink,False,1.0
 31135,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19828,7 +19821,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31139,"Cable One, Inc.",terrestrial,False,0.28
 31139,Alpine Connective LLC,terrestrial,False,0.228
 31139,"Midstates Data Transport, LLC",terrestrial,False,0.155
-31139,"Rightfiber Holdings, LLC",terrestrial,False,0.129
+31139,"Rightfiber Holdings, LLC",terrestrial,False,0.137
 31139,"JAB Wireless, Inc.",terrestrial,False,0.11
 31139,EchoStar Corporation,gso_satellite,False,1.0
 31139,Space Exploration Technologies Corp.,starlink,False,1.0
@@ -19860,15 +19853,15 @@ county_fips,provider,kind,wireless_carrier,coverage
 31143,Space Exploration Technologies Corp.,starlink,False,1.0
 31143,"Viasat, Inc.",gso_satellite,False,1.0
 31145,Verizon Communications Inc.,terrestrial,True,0.761
+31145,"Rightfiber Holdings, LLC",terrestrial,False,0.746
 31145,"Inventive Wireless of Nebraska, LLC",terrestrial,False,0.7
 31145,"Lumen Technologies, Inc.",terrestrial,False,0.696
-31145,"Rightfiber Holdings, LLC",terrestrial,False,0.693
 31145,"T-Mobile USA, Inc.",terrestrial,True,0.513
 31145,AMG Technology Investment Group LLC,terrestrial,False,0.449
 31145,AT&T Inc.,terrestrial,True,0.445
 31145,"Pinpoint Holdings, Inc.",terrestrial,False,0.293
 31145,Arapahoe Telephone Company,terrestrial,False,0.135
-31145,"Great Plains Communications, Inc.",terrestrial,False,0.053
+31145,"NE Colorado Cellular, Inc.",terrestrial,False,0.042
 31145,EchoStar Corporation,gso_satellite,False,1.0
 31145,Space Exploration Technologies Corp.,starlink,False,1.0
 31145,"Viasat, Inc.",gso_satellite,False,1.0
@@ -19961,7 +19954,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31159,EchoStar Corporation,gso_satellite,False,1.0
 31159,"Viasat, Inc.",gso_satellite,False,1.0
 31159,Space Exploration Technologies Corp.,starlink,False,0.998
-31161,"Great Plains Communications, Inc.",terrestrial,False,0.872
+31161,"Rightfiber Holdings, LLC",terrestrial,False,0.872
 31161,Verizon Communications Inc.,terrestrial,True,0.479
 31161,"T-Mobile USA, Inc.",terrestrial,True,0.272
 31161,"NE Colorado Cellular, Inc.",terrestrial,False,0.058
@@ -19970,7 +19963,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31161,"Consolidated Companies, Inc.",terrestrial,False,0.011
 31161,"Lumen Technologies, Inc.",terrestrial,False,0.004
 31161,Hemingford Cooperative Telephone Company,terrestrial,False,0.003
-31161,"Rightfiber Holdings, LLC",terrestrial,False,0.001
+31161,AT&T Inc.,terrestrial,True,0.0
 31161,EchoStar Corporation,gso_satellite,False,1.0
 31161,Space Exploration Technologies Corp.,starlink,False,1.0
 31161,"Viasat, Inc.",gso_satellite,False,1.0
@@ -20015,7 +20008,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31169,Uniti Group Inc.,terrestrial,False,0.505
 31169,"T-Mobile USA, Inc.",terrestrial,True,0.426
 31169,DTC Holding Company,terrestrial,False,0.363
-31169,"Great Plains Communications, Inc.",terrestrial,False,0.339
+31169,"Rightfiber Holdings, LLC",terrestrial,False,0.344
 31169,"Zito West Holding, LLC",terrestrial,False,0.305
 31169,AMG Technology Investment Group LLC,terrestrial,False,0.292
 31169,Verizon Communications Inc.,terrestrial,True,0.251
@@ -20027,11 +20020,11 @@ county_fips,provider,kind,wireless_carrier,coverage
 31171,Verizon Communications Inc.,terrestrial,True,0.693
 31171,"T-Mobile USA, Inc.",terrestrial,True,0.473
 31171,"NE Colorado Cellular, Inc.",terrestrial,False,0.023
-31171,"Great Plains Communications, Inc.",terrestrial,False,0.017
+31171,"Rightfiber Holdings, LLC",terrestrial,False,0.017
 31171,EchoStar Corporation,gso_satellite,False,1.0
 31171,Space Exploration Technologies Corp.,starlink,False,1.0
 31171,"Viasat, Inc.",gso_satellite,False,1.0
-31173,"Rightfiber Holdings, LLC",terrestrial,False,0.689
+31173,"Rightfiber Holdings, LLC",terrestrial,False,0.696
 31173,"T-Mobile USA, Inc.",terrestrial,True,0.434
 31173,Verizon Communications Inc.,terrestrial,True,0.36
 31173,"Lumen Technologies, Inc.",terrestrial,False,0.243
@@ -20054,7 +20047,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31175,EchoStar Corporation,gso_satellite,False,1.0
 31175,Space Exploration Technologies Corp.,starlink,False,1.0
 31175,"Viasat, Inc.",gso_satellite,False,1.0
-31177,"Rightfiber Holdings, LLC",terrestrial,False,0.855
+31177,"Rightfiber Holdings, LLC",terrestrial,False,0.882
 31177,Verizon Communications Inc.,terrestrial,True,0.714
 31177,"T-Mobile USA, Inc.",terrestrial,True,0.69
 31177,"Cox Communications, Inc.",terrestrial,False,0.529
@@ -20062,8 +20055,8 @@ county_fips,provider,kind,wireless_carrier,coverage
 31177,AT&T Inc.,terrestrial,True,0.239
 31177,AMG Technology Investment Group LLC,terrestrial,False,0.054
 31177,"Lumen Technologies, Inc.",terrestrial,False,0.054
-31177,"Great Plains Communications, Inc.",terrestrial,False,0.044
 31177,Uniti Group Inc.,terrestrial,False,0.024
+31177,Alpine Connective LLC,terrestrial,False,0.014
 31177,EchoStar Corporation,gso_satellite,False,1.0
 31177,Space Exploration Technologies Corp.,starlink,False,1.0
 31177,"Viasat, Inc.",gso_satellite,False,1.0
@@ -20071,7 +20064,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 31179,Verizon Communications Inc.,terrestrial,True,0.629
 31179,Allo Communications LLC,terrestrial,False,0.587
 31179,"Lumen Technologies, Inc.",terrestrial,False,0.559
-31179,"Rightfiber Holdings, LLC",terrestrial,False,0.552
+31179,"Rightfiber Holdings, LLC",terrestrial,False,0.558
 31179,Northeast Nebraska Telephone Company,terrestrial,False,0.099
 31179,"Pierce Telecommunications, Inc.",terrestrial,False,0.076
 31179,AT&T Inc.,terrestrial,True,0.067
@@ -20082,21 +20075,20 @@ county_fips,provider,kind,wireless_carrier,coverage
 31179,"Viasat, Inc.",gso_satellite,False,1.0
 31181,"T-Mobile USA, Inc.",terrestrial,True,0.496
 31181,Glenwood Telephone Membership Corp.,terrestrial,False,0.447
-31181,"Great Plains Communications, Inc.",terrestrial,False,0.429
+31181,"Rightfiber Holdings, LLC",terrestrial,False,0.43
 31181,AMG Technology Investment Group LLC,terrestrial,False,0.42
 31181,Verizon Communications Inc.,terrestrial,True,0.309
 31181,"Mega Broadband Investments Holdings, LLC",terrestrial,False,0.308
 31181,Uniti Group Inc.,terrestrial,False,0.092
 31181,"NE Colorado Cellular, Inc.",terrestrial,False,0.036
 31181,AT&T Inc.,terrestrial,True,0.003
-31181,"Rightfiber Holdings, LLC",terrestrial,False,0.0
 31181,EchoStar Corporation,gso_satellite,False,1.0
 31181,Space Exploration Technologies Corp.,starlink,False,1.0
 31181,"Viasat, Inc.",gso_satellite,False,1.0
 31183,The Nebraska Central Telephone Co.,terrestrial,False,0.454
 31183,Northeast Nebraska Telephone Company,terrestrial,False,0.352
 31183,"T-Mobile USA, Inc.",terrestrial,True,0.159
-31183,"Great Plains Communications, Inc.",terrestrial,False,0.134
+31183,"Rightfiber Holdings, LLC",terrestrial,False,0.134
 31183,"NE Colorado Cellular, Inc.",terrestrial,False,0.025
 31183,"Midstates Data Transport, LLC",terrestrial,False,0.006
 31183,EchoStar Corporation,gso_satellite,False,1.0
@@ -27129,7 +27121,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 46007,"Golden West Telecommunications Cooperative, Inc.",terrestrial,False,0.959
 46007,"T-Mobile USA, Inc.",terrestrial,True,0.137
 46007,Verizon Communications Inc.,terrestrial,True,0.038
-46007,"Great Plains Communications, Inc.",terrestrial,False,0.031
+46007,"Rightfiber Holdings, LLC",terrestrial,False,0.031
 46007,AT&T Inc.,terrestrial,True,0.011
 46007,EchoStar Corporation,gso_satellite,False,1.0
 46007,Space Exploration Technologies Corp.,starlink,False,1.0
@@ -27628,11 +27620,10 @@ county_fips,provider,kind,wireless_carrier,coverage
 46101,Space Exploration Technologies Corp.,starlink,False,1.0
 46101,"Viasat, Inc.",gso_satellite,False,1.0
 46102,"Golden West Telecommunications Cooperative, Inc.",terrestrial,False,0.942
-46102,"Great Plains Communications, Inc.",terrestrial,False,0.041
+46102,"Rightfiber Holdings, LLC",terrestrial,False,0.042
 46102,"T-Mobile USA, Inc.",terrestrial,True,0.03
 46102,"Hanson Communications, Inc.",terrestrial,False,0.013
 46102,AT&T Inc.,terrestrial,True,0.002
-46102,"Rightfiber Holdings, LLC",terrestrial,False,0.002
 46102,EchoStar Corporation,gso_satellite,False,1.0
 46102,Space Exploration Technologies Corp.,starlink,False,1.0
 46102,"Viasat, Inc.",gso_satellite,False,1.0
@@ -27722,11 +27713,10 @@ county_fips,provider,kind,wireless_carrier,coverage
 46119,"Viasat, Inc.",gso_satellite,False,1.0
 46121,"Golden West Telecommunications Cooperative, Inc.",terrestrial,False,0.859
 46121,"T-Mobile USA, Inc.",terrestrial,True,0.113
-46121,"Great Plains Communications, Inc.",terrestrial,False,0.045
+46121,"Rightfiber Holdings, LLC",terrestrial,False,0.045
 46121,"Lumen Technologies, Inc.",terrestrial,False,0.023
 46121,"NE Colorado Cellular, Inc.",terrestrial,False,0.005
 46121,AT&T Inc.,terrestrial,True,0.002
-46121,"Rightfiber Holdings, LLC",terrestrial,False,0.0
 46121,EchoStar Corporation,gso_satellite,False,1.0
 46121,Space Exploration Technologies Corp.,starlink,False,1.0
 46121,"Viasat, Inc.",gso_satellite,False,1.0
@@ -29205,11 +29195,11 @@ county_fips,provider,kind,wireless_carrier,coverage
 48061,Verizon Communications Inc.,terrestrial,True,0.637
 48061,"T-Mobile USA, Inc.",terrestrial,True,0.622
 48061,AT&T Inc.,terrestrial,True,0.558
+48061,Ts Network,terrestrial,False,0.511
 48061,Innercity Fibernet LLC,terrestrial,False,0.318
 48061,"Omni Fiber, LLC",terrestrial,False,0.232
 48061,"Smartcom Telephone, LLC",terrestrial,False,0.078
 48061,"Metronet Holdings, LLC",terrestrial,False,0.055
-48061,Frontier Communications Corporation,terrestrial,False,0.023
 48061,EchoStar Corporation,gso_satellite,False,1.0
 48061,Space Exploration Technologies Corp.,starlink,False,1.0
 48061,"Viasat, Inc.",gso_satellite,False,1.0
@@ -34839,7 +34829,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 55033,Charter Communications,terrestrial,False,0.504
 55033,Verizon Communications Inc.,terrestrial,True,0.464
 55033,AT&T Inc.,terrestrial,True,0.424
-55033,"West Wisconsin Telcom Cooperative, Inc.",terrestrial,False,0.391
+55033,"West Wisconsin Telcom Cooperative, Inc.",terrestrial,False,0.392
 55033,"Telephone and Data Systems, Inc.",terrestrial,False,0.222
 55033,"Lumen Technologies, Inc.",terrestrial,False,0.214
 55033,"Chibardun Telephone Cooperative, Inc.",terrestrial,False,0.081
@@ -35415,7 +35405,7 @@ county_fips,provider,kind,wireless_carrier,coverage
 55125,Verizon Communications Inc.,terrestrial,True,0.348
 55125,Hilbert Communications LLC,terrestrial,False,0.342
 55125,"T-Mobile USA, Inc.",terrestrial,True,0.305
-55125,Connect Holding II LLC,terrestrial,False,0.109
+55125,Connect Holding II LLC,terrestrial,False,0.11
 55125,"Chequamegon Communications Cooperative, Inc.",terrestrial,False,0.091
 55125,SonicNet Inc.,terrestrial,False,0.058
 55125,AT&T Inc.,terrestrial,True,0.038
