@@ -56,6 +56,12 @@ Click a county to see why it scored the way it did.
 
 <CountyMap data={map_counties} height=520 />
 
+## Ask it in plain English
+
+The model also comes as an MCP server, so Claude can answer questions about any county with the model's own numbers: why it got its tier, how it compares, who competes there, and what changes under other assumptions.
+
+<McpExamples />
+
 ## Top 25 counties
 
 Ranked by score, which is the number of households without terrestrial 100/20 Mbps service (urban ones count at <Value data={info} column=urban_weight />) times fit. Big markets rank high, so a well-served metro can still make the list on the size of its gap.

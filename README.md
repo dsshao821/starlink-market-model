@@ -134,6 +134,8 @@ A small, read-only [MCP](https://modelcontextprotocol.io) server lets Claude (or
 
 <sub>Recorded with [VHS](https://github.com/charmbracelet/vhs) from `docs/mcp-demo.tape` (`vhs docs/mcp-demo.tape`), then trimmed: each wait for an answer is cut to one second and the typing plays at double speed. Answers vary a little between runs; the numbers come from the tools.</sub>
 
+The site's homepage shows this recording and four precomputed answers, because the server doesn't run on the site. `make site-examples` asks the real server those questions on the committed data and writes `site/components/mcpExamples.json`; `make rebuild` runs it, and a test fails if the file falls out of step with the build. The questions are in `src/smm/site_examples.py`.
+
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `top_markets` | state, tier, n, conversion_target (all optional) | ranked counties with score and a one-line reason, plus how many match |

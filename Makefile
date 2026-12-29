@@ -1,4 +1,4 @@
-.PHONY: sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
+.PHONY: sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site site-examples mcp eval test
 
 acs:
 	uv run --env-file .env python -m smm.ingest_acs
@@ -90,6 +90,11 @@ site-data:
 site-sample:
 	uv run python -m smm.site_sample
 
+# The homepage's MCP examples: asks the real MCP server a few questions on the committed site data and writes
+# site/components/mcpExamples.json, and copies docs/mcp-demo.gif to site/static/. Run after site-data; commit both.
+site-examples:
+	uv run python -m smm.site_examples
+
 site-install:
 	cd site && npm ci
 
@@ -137,5 +142,5 @@ celestrak:
 # Set the new release in config/weights.yaml first (the data-update issue says what to change).
 # The eval's expected numbers come from the old build, so after a real rebuild some may fail:
 # update the ones that moved for a real reason.
-rebuild: acs acs-pre-starlink county ookla ookla-county competitors score sanity fcc-locations bead celestrak-latest capacity capacity-check site-data sensitivity tier-map freshness-write test eval
-	@echo "Rebuilt. Read the sanity output above, then commit site/sources/, site/static/counties.geojson, docs/tier-map.svg and docs/freshness.*"
+rebuild: acs acs-pre-starlink county ookla ookla-county competitors score sanity fcc-locations bead celestrak-latest capacity capacity-check site-data site-examples sensitivity tier-map freshness-write test eval
+	@echo "Rebuilt. Read the sanity output above, then commit site/sources/, site/static/counties.geojson, site/components/mcpExamples.json, docs/tier-map.svg and docs/freshness.*"
