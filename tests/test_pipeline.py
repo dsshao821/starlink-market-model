@@ -634,3 +634,21 @@ def test_celestrak_counts_are_part_of_the_input_key(tmp_path, monkeypatch):
         keys.append(pipeline.input_key(pipeline.collect_inputs(raw, cfg, True), cfg, "code1"))
     assert keys[0] != keys[1]
     assert pipeline.collect_inputs(raw, cfg) == []
+
+
+def test_a_first_fcc_refusal_is_tried_once_more(tmp_path):
+    seen = {"n": 0}
+    inner = fake_fcc([])
+
+    def handler(req):
+        if req.url.path.endswith("/listAsOfDates"):
+            seen["n"] += 1
+            if seen["n"] == 1:
+                return httpx.Response(403)
+        return inner._transport.handle_request(req)
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    fetch_summaries.fetch_summaries(config(), ENV, client, root=tmp_path, pause=0)
+    assert seen["n"] == 2 and (tmp_path / "geo_summary.csv").exists()
+    always = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(403)))
+    with pytest.raises(FetchError, match="refused the list of release dates .HTTP 403"):
+        fetch_summaries.fetch_summaries(config(), ENV, always, root=tmp_path, pause=0)

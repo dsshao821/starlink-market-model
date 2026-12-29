@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -91,10 +92,24 @@ def describe_names(rows: list[dict], limit: int = 30) -> str:
     return "; ".join(seen[:limit]) + (f" (and {len(seen) - limit} more)" if len(seen) > limit else "")
 
 
+REFUSAL_WAIT_SECONDS = 120
+
+
+def as_of_dates(client: httpx.Client, headers: dict, pause: float, wait: float = REFUSAL_WAIT_SECONDS) -> httpx.Response:
+    """The FCC's list of release dates. A token that worked can be refused (HTTP 403) for a while, as on the
+    rebuild check of Dec 29, 2026, so a first refusal is tried once more after a wait before it stops the run."""
+    r = _get(client, f"{FCC_API}/listAsOfDates", headers, pause)
+    if r.status_code in (401, 403):
+        print(f"  The FCC refused the credentials (HTTP {r.status_code}); trying once more in {wait:g} s")
+        time.sleep(wait)
+        r = _get(client, f"{FCC_API}/listAsOfDates", headers, pause)
+    _check(r, "the list of release dates")
+    return r
+
+
 def list_release(client: httpx.Client, headers: dict, as_of: str, pause: float) -> list[dict]:
     """Every file the FCC lists for an availability release, after checking the release exists."""
-    r = _get(client, f"{FCC_API}/listAsOfDates", headers, pause)
-    _check(r, "the list of release dates")
+    r = as_of_dates(client, headers, pause, wait=REFUSAL_WAIT_SECONDS if pause else 0)
     dates = {str(d.get("as_of_date", ""))[:10] for d in _json(r, "the list of release dates")
              if str(d.get("data_type", "")).lower() == "availability"}
     if as_of not in dates:
@@ -105,8 +120,7 @@ def list_release(client: httpx.Client, headers: dict, as_of: str, pause: float) 
 
 
 def latest_as_of(client: httpx.Client, headers: dict, pause: float) -> str:
-    r = _get(client, f"{FCC_API}/listAsOfDates", headers, pause)
-    _check(r, "the list of release dates")
+    r = as_of_dates(client, headers, pause, wait=REFUSAL_WAIT_SECONDS if pause else 0)
     dates = sorted(str(d.get("as_of_date", ""))[:10] for d in _json(r, "the list of release dates")
                    if str(d.get("data_type", "")).lower() == "availability")
     if not dates:
