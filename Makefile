@@ -1,4 +1,4 @@
-.PHONY: sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
+.PHONY: pipeline pipeline-plan pipeline-latest backfill contracts fetch-fcc-summaries sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
 
 acs:
 	uv run --env-file .env python -m smm.ingest_acs
@@ -42,7 +42,11 @@ weekend5: acs-pre-starlink competitors score sanity
 # Weekend 7: the capacity model for the states in capacity.states (WA and GA). Needs the FCC location
 # files (data/raw/fcc/README.md), the BEAD award files (data/raw/bead/README.md) and `make score`.
 # Downloads for weekend 7: FCC location files (needs FCC_USERNAME and FCC_API_TOKEN in .env) and BEAD awards.
-fetch-raw: fetch-bead fetch-fcc
+fetch-raw: fetch-fcc-summaries fetch-bead fetch-fcc
+
+# The three nationwide FCC files the county score reads (geo_summary, provider_summary, provider_list).
+fetch-fcc-summaries:
+	uv run --env-file .env python -m smm.fetch_summaries
 
 fetch-fcc:
 	uv run --env-file .env python -m smm.fetch_raw fcc
@@ -145,3 +149,26 @@ celestrak:
 # update the ones that moved for a real reason.
 rebuild: acs acs-pre-starlink county ookla ookla-county competitors score sanity fcc-locations bead celestrak-latest capacity capacity-check site-data sensitivity tier-map freshness-write test eval
 	@echo "Rebuilt. Read the sanity output above, then commit site/sources/, site/static/counties.geojson, docs/tier-map.svg and docs/freshness.*"
+
+# The automated rebuild (smm.pipeline; .github/workflows/rebuild.yml runs it in GitHub Actions).
+# Everything from the downloads to the site data, for one FCC release, in build/release=<as-of>/.
+# Needs FCC_USERNAME, FCC_API_TOKEN and CENSUS_API_KEY in .env. RELEASE is latest, config or an as-of date.
+RELEASE ?= config
+pipeline:
+	uv run --env-file .env python -m smm.pipeline run --release $(RELEASE)
+
+# What a run would do, without downloading or building anything (it still asks the FCC for the newest release).
+pipeline-plan:
+	uv run --env-file .env python -m smm.pipeline plan --release $(RELEASE)
+
+pipeline-latest:
+	uv run --env-file .env python -m smm.pipeline run --release latest
+
+# One older FCC release, county layer only: make backfill RELEASE=2025-12-31
+backfill:
+	@echo "$(RELEASE)" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$$' || { echo "Give an FCC as-of date: make backfill RELEASE=2025-12-31"; exit 1; }
+	uv run --env-file .env python -m smm.pipeline run --release $(RELEASE)
+
+# Check the raw files in data/raw/ against config/contracts.yaml.
+contracts:
+	uv run python -m smm.contracts
