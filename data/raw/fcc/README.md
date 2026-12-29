@@ -31,7 +31,7 @@ smm.fetch_raw fcc --list` lists them without downloading. Running it again only 
 
 **By hand,** if the API won't cooperate:
 
-The capacity model needs the location-level files for each state in `capacity.states` (Washington and Georgia).
+The capacity model needs the location-level files for each state in `capacity.states` (Washington, Georgia and California).
 On the same Data Download page, with the same "As of" date as the files above (`fcc.as_of` in
 `config/weights.yaml`; `make fcc-locations` stops if they differ), open **Fixed Broadband**, pick the state and
 download every technology:
@@ -40,13 +40,14 @@ download every technology:
 - Geostationary Satellite and **Non-geostationary Satellite** (Starlink; needed)
 - Unlicensed, Licensed and Licensed-by-Rule Fixed Wireless, and Other
 
-Each is a ZIP named like `bdc_53_Cable_fixed_broadband_J26_10dec2026.zip` (53 is Washington, 13 Georgia; J26 is
+Each is a ZIP named like `bdc_53_Cable_fixed_broadband_J26_10dec2026.zip` (53 is Washington, 13 Georgia, 06 California; J26 is
 June 30, 2026). Put them, zipped or unzipped, in:
 
 ```
 data/raw/fcc/locations/WA/
 data/raw/fcc/locations/GA/
+data/raw/fcc/locations/CA/
 ```
 
-The fixed wireless files are the largest (several GB unzipped in a big state). Only hex totals leave your
+The fixed wireless and satellite files are the largest (several GB unzipped in a big state; California's set is about three times Washington's). Once `make fcc-locations` has written `data/processed/locations_<st>.parquet`, the unzipped CSVs can be deleted; the ZIPs are enough to rebuild. Only hex totals leave your
 machine: the location ids come from the FCC's Location Fabric, licensed through CostQuest, and are never committed.

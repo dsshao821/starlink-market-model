@@ -11,7 +11,7 @@ FCC_USERNAME and FCC_API_TOKEN (put them in .env; see .env.example). Three calls
 
 - listAsOfDates                                   is fcc.as_of an availability release?
 - downloads/listAvailabilityData/{as_of_date}     every file for that release; this keeps the
-                                                  state-level fixed broadband CSVs for WA and GA
+                                                  state-level fixed broadband CSVs for each capacity state
 - downloads/downloadFile/availability/{file_id}   one ZIP per state and technology
 
 The ZIPs go to data/raw/fcc/locations/<ST>/; `make fcc-locations` unzips them. The FCC limits how often

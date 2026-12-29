@@ -33,6 +33,8 @@ def test_every_region_is_drawn_and_coloured_by_tier():
     for tier in ("Push", "Grow", "Hold", "Low priority"):
         assert f'<path fill="{colors[tier]}"' in svg
     assert "Push (2)" in svg and "Hold (1)" in svg and "Hold is modelled only in WA and GA" in svg
+    three = tier_map.render(gj, tiers, colors, {"capacity_states": "WA GA CA", "built_on": "2026-12-23"})
+    assert "Hold is modelled only in WA, GA and CA" in three
     # every point lands inside the picture
     w, h = (float(v) for v in svg.split('viewBox="0 0 ')[1].split('"')[0].split())
     for d in (seg.split('d="')[1].split('"')[0] for seg in svg.split("<path")[1:]):

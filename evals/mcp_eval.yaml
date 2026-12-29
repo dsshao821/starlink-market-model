@@ -2,7 +2,7 @@
 # answer must contain. `make eval` starts the server over stdio, makes every call and checks it.
 # CI runs it on every pull request against the committed site data (the real build).
 #
-# Expected values come from the build of 2026-12-23 (weekend 7: the capacity model for WA and GA). When you rebuild with new data
+# Expected values come from the build of 2026-12-28 (the capacity model for WA, GA and CA). When you rebuild with new data
 # (make score && make site-data), facts like ranks and counts can move: rerun `make eval`, check
 # each failure is a real change and not a bug, then update the number here in the same commit.
 #
@@ -16,7 +16,7 @@
   call: {tool: top_markets, args: {n: 1}}
   expect:
     - {path: "counties[0].county_fips", equals: "06037"}
-    - {path: "counties[0].tier", equals: Push}
+    - {path: "counties[0].tier", equals: Hold}                # California joined the capacity check
 
 - id: texas-push
   question: Which Texas counties are Push tier?
@@ -40,15 +40,16 @@
     - {path: note, contains: "top 5 of 8"}
 
 - id: why-los-angeles
-  question: Why is Los Angeles County a Push market when it is so well served?
+  question: Why is Los Angeles County Hold when it ranks first?
   call: {tool: explain_area, args: {area: "Los Angeles County, CA"}}
   expect:
     - {path: county_fips, equals: "06037"}
     - {path: national_rank, equals: 1}
-    - {path: tier, equals: Push}
+    - {path: tier, equals: Hold}
+    - {path: capacity.hold_share, at_least: 0.9}
     - {path: "inputs[input=Need].effect_on_fit", at_most: 0.99}       # need pulls fit down
     - {path: "market_size.percentile", equals: 1.0}                  # the market is the largest
-    - {path: why_this_tier, contains: "Push"}
+    - {path: why_this_tier, contains: "over the assumed cell ceiling"}
 
 - id: why-okanogan-low
   question: Okanogan County, WA has high need. Why is it only Low priority?
@@ -95,23 +96,23 @@
     - {path: "sources[0].as_of", equals: "2026-06-30"}
     - {path: "sources[1].as_of", equals: "2020-2024 5-year"}
     - {path: "sources[2].as_of", equals: "2026 Q3"}
-    - {path: "tiers.Push", equals: 624}
-    - {path: "tiers.Hold", equals: 67}
+    - {path: "tiers.Push", equals: 608}
+    - {path: "tiers.Hold", equals: 87}
 
 - id: hold-counties
   question: Which counties are Hold tier?
   call: {tool: top_markets, args: {tier: Hold}}
   expect:
-    - {path: total_matching, equals: 67}
+    - {path: total_matching, equals: 87}
     - {path: "counties[*].tier", all_equal: Hold}
-    - {path: "counties[0].county_fips", equals: "53011"}   # Clark, WA
+    - {path: "counties[0].county_fips", equals: "06037"}   # Los Angeles
 
 - id: hold-outside-capacity-states
   question: Which Texas counties are Hold?
   call: {tool: top_markets, args: {state: TX, tier: Hold}}
   expect:
     - {path: total_matching, equals: 0}
-    - {path: note, contains: "only modelled in WA, GA"}
+    - {path: note, contains: "only modelled in WA, GA, CA"}
 
 - id: not-scored
   question: Is De Baca County, New Mexico scored?
@@ -127,8 +128,8 @@
     - {error_contains: "Add the state"}
 
 - id: tier-rule-as-data
-  question: What exactly does Los Angeles County need to be Push?
-  call: {tool: explain_area, args: {area: "06037"}}
+  question: What exactly does St. Louis County, MN need to be Push?
+  call: {tool: explain_area, args: {area: "27137"}}
   expect:
     - {path: tier_rule.rule, equals: push}
     - {path: tier_rule.needs.score_pct_min, equals: 0.75}
@@ -222,7 +223,7 @@
     - {path: changes.weights.need.scenario, equals: 0.9}
     - {path: changed_tier.count, at_least: 100}
     - {path: changed_tier.counties, length: 5}
-    - {path: "changed_tier.counties[0].county_fips", equals: "06037"}   # Los Angeles drops to Grow: fit too weak
+    - {path: "changed_tier.counties[0].county_fips", equals: "04001"}   # Apache, AZ moves up: high need
     - {path: "changed_tier.counties[0].to", equals: Grow}
 
 - id: what-if-washington-no-competition
@@ -237,9 +238,9 @@
   call: {tool: what_if, args: {ceiling_subscribers_per_cell: 228}}
   expect:
     - {path: changes.capacity.ceiling_subscribers_per_cell.build, equals: 114.0}
-    - {path: "tier_counts.build.Hold", equals: 67}
-    - {path: "tier_counts.scenario.Hold", equals: 26}
-    - {path: changed_tier.count, equals: 41}
+    - {path: "tier_counts.build.Hold", equals: 87}
+    - {path: "tier_counts.scenario.Hold", equals: 36}
+    - {path: changed_tier.count, equals: 51}
     - {path: "changed_tier.counties[*].from", all_equal: Hold}
 
 - id: what-if-bad-take-rate

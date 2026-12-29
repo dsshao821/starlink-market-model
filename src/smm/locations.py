@@ -118,6 +118,9 @@ def build_state(state: str, cfg: dict, root: Path = LOCATIONS_DIR, out_dir: Path
     files = state_files(state, root)
     as_of = check_as_of(files, cfg["fcc"].get("as_of"))
     con = con or duckdb.connect()
+    # A big state (CA has roughly 10-12 million locations and many rows per location) doesn't fit in memory
+    # in order; without insertion order DuckDB can stream the write and spill the grouping to its temp folder.
+    con.execute("SET preserve_insertion_order = false")
     cols = {r[0] for r in con.execute(
         "DESCRIBE SELECT * FROM read_csv(?, all_varchar = true, header = true)", [str(files[0])]).fetchall()}
     missing = [c for c in REQUIRED if c not in cols]

@@ -80,6 +80,8 @@ def test_fetch_fcc_downloads_each_states_zips(tmp_path, capsys):
         "bdc_53_Cable_fixed_broadband_J26_10dec2026.zip", "bdc_53_NGSO_Satellite_fixed_broadband_J26_10dec2026.zip",
         "bdc_53_Unlicensed_Fixed_Wireless_fixed_broadband_J26_10dec2026.zip"]
     assert all(zipfile.is_zipfile(p) for p in out["GA"])
+    assert sorted(out) == sorted(s.upper() for s in config()["capacity"]["states"])   # CA comes from config alone
+    assert all(p.parent.name == "CA" and p.name.startswith("bdc_06_") for p in out.get("CA", []))
     assert all(c.headers["username"] == "me@example.com" and "User-Agent" in c.headers for c in calls)
     assert "secret-token" not in capsys.readouterr().out
     # a second run downloads nothing

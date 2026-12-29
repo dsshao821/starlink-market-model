@@ -39,7 +39,7 @@ weekend2: ookla ookla-county score sanity
 
 weekend5: acs-pre-starlink competitors score sanity
 
-# Weekend 7: the capacity model for the states in capacity.states (WA and GA). Needs the FCC location
+# Weekend 7: the capacity model for the states in capacity.states (WA, GA and CA). Needs the FCC location
 # files (data/raw/fcc/README.md), the BEAD award files (data/raw/bead/README.md) and `make score`.
 # Downloads for weekend 7: FCC location files (needs FCC_USERNAME and FCC_API_TOKEN in .env) and BEAD awards.
 fetch-raw: fetch-fcc-summaries fetch-bead fetch-fcc

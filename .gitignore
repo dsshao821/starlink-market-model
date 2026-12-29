@@ -5,6 +5,7 @@ __pycache__/
 site/components/mcpExamples.json
 *.duckdb
 *.duckdb.wal
+.tmp/
 data/raw/**/*.csv
 data/raw/**/*.zip
 data/raw/**/*.parquet

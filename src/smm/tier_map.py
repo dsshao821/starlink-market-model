@@ -150,7 +150,8 @@ def render(geojson: dict, tiers: dict[str, str], colors: dict[str, str], info: d
         out.append(f'<rect x="{x:g}" y="{legend_y - 11:g}" width="12" height="12" rx="2" fill="{colors.get(tier)}"/>')
         out.append(f'<text x="{x + 17:g}" y="{legend_y:g}" {text_style}>{label}</text>')
         x += 17 + 6.6 * len(label) + 16
-    states = info.get("capacity_states", "").replace(" ", " and ")
+    codes = info.get("capacity_states", "").split()
+    states = ", ".join(codes[:-1]) + " and " + codes[-1] if len(codes) > 1 else "".join(codes)
     note = f"Hold is modelled only in {states}. " if states else ""
     out.append(f'<text x="10" y="{legend_y + 22:g}" {text_style} font-size="11">{note}Build of '
                f'{info.get("built_on", "")}. Unofficial; not affiliated with SpaceX or Starlink.</text>')
