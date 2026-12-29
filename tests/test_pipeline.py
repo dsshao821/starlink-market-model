@@ -542,3 +542,20 @@ def test_rebuild_workflow_wiring():
     assert "actions/cache" not in text                     # raw FCC files are never cached
     uploads = [s for j in wf["jobs"].values() for s in j.get("steps", []) if "upload-artifact" in str(s.get("uses"))]
     assert not any("raw" in str(s["with"]["path"]) for s in uploads)
+
+
+def test_acs_retries_a_census_timeout():
+    from smm import ingest_acs
+    tries = []
+
+    def handler(req):
+        tries.append(req)
+        if len(tries) < 3:
+            raise httpx.ReadTimeout("slow", request=req)
+        return httpx.Response(200, json=[["NAME"], ["x"]])
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert ingest_acs.get(client, "https://api.census.gov/data/2024/acs/acs5", waits=(0, 0)).json() == [["NAME"], ["x"]]
+    assert len(tries) == 3
+    with pytest.raises(httpx.ReadTimeout):
+        ingest_acs.get(httpx.Client(transport=httpx.MockTransport(
+            lambda r: (_ for _ in ()).throw(httpx.ReadTimeout("slow", request=r)))), "https://x", waits=(0,))
