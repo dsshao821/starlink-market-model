@@ -4,7 +4,7 @@ export const AUTHOR = {
 	name: 'Dan Shao',
 	role: 'data engineer',
 	github: 'https://github.com/dsshao821',
-	linkedin: null,
+	linkedin: 'https://www.linkedin.com/in/dsshao/',
 	resume: null
 };
 
