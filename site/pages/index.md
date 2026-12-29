@@ -50,7 +50,7 @@ An unofficial model that ranks <Value data={info} column=scored fmt="#,##0" /> o
 <Grid cols=4>
   <BigValue data={info} value=push title="Push counties" fmt="#,##0" />
   <BigValue data={info} value=grow title="Grow counties" fmt="#,##0" />
-  <BigValue data={info} value=hold title="Hold (WA and GA)" fmt="#,##0" />
+  <BigValue data={info} value=hold title="Hold (capacity-checked states)" fmt="#,##0" />
   <BigValue data={info} value=low_priority title="Low priority" fmt="#,##0" />
   <BigValue data={info} value=insufficient title="Not scored" fmt="#,##0" />
 </Grid>
