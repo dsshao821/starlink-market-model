@@ -426,8 +426,10 @@ def report_markdown(m: dict) -> str:
     findings = m.get("findings", [])
     if findings:
         lines += ["### Contracts, schema drift and quality", "", contracts.summarize(findings), ""]
-    else:
+    elif m.get("fingerprints"):
         lines += ["Every source matched its contract; no schema drift or output swings.", ""]
+    else:
+        lines += ["The run stopped before the sources were checked against their contracts.", ""]
     checks = m.get("checks") or {}
     if checks:
         lines += ["### Tests and eval", ""] + [f"- {k}: {v}" for k, v in checks.items()] + [""]

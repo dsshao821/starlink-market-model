@@ -512,6 +512,8 @@ def test_credentials_are_checked_first(faked_steps, tmp_path):
     with pytest.raises(pipeline.PipelineError, match="Set CENSUS_API_KEY"):
         pipeline.run_release(rel, no_census, work_root=tmp_path / "build")
     assert faked_steps == []
+    report = (tmp_path / "build" / rel.key / "out" / "report.md").read_text()
+    assert "stopped before the sources were checked" in report and "Every source matched" not in report
     plan = pipeline.run_release(rel, no_census, work_root=tmp_path / "build", dry=True)   # a plan needs no key
     assert plan["status"] == "planned"
 
