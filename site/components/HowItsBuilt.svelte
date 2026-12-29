@@ -5,7 +5,7 @@
 	const steps = [
 		{ label: 'Sources', text: 'FCC broadband map, Census ACS, Ookla speed tests, CelesTrak orbits, state BEAD awards' },
 		{ label: 'Pipeline', text: 'Python and SQL on DuckDB, Parquet between steps, weights in one YAML file' },
-		{ label: 'Checks', text: 'pytest and an MCP eval in GitHub Actions on every push, monthly data-freshness check' },
+		{ label: 'Checks', text: 'pytest and an MCP eval in GitHub Actions on every pull request and push to main, monthly data-freshness check' },
 		{ label: 'Outputs', text: 'This site and a read-only MCP server that answers questions from the same files' }
 	];
 </script>

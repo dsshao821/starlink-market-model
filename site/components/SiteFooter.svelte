@@ -46,4 +46,10 @@
 	a {
 		text-decoration: underline;
 	}
+	/* small screens: keep the last line clear of the fixed tier key bar (see +layout.svelte) */
+	@media (max-width: 767px) {
+		.site-footer {
+			padding-bottom: 1.5rem;
+		}
+	}
 </style>

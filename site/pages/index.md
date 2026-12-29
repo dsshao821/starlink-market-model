@@ -47,7 +47,7 @@ where score_rank <= 25
 order by score_rank
 ```
 
-An unofficial model that ranks <Value data={info} column=scored fmt="#,##0" /> of the <Value data={info} column=counties fmt="#,##0" /> US counties by how good a sales opportunity they are for Starlink: unmet demand for fast internet, ability to pay, and how little satellite service is already in use. Built on public FCC, Census and Ookla data. Not affiliated with or endorsed by SpaceX or Starlink.
+An unofficial model that ranks <Value data={info} column=scored fmt="#,##0" /> of the <Value data={info} column=counties fmt="#,##0" /> counties and county equivalents in the US and Puerto Rico by how good a sales opportunity they are for Starlink: unmet demand for fast internet, ability to pay, and how little satellite service is already in use. Built on public FCC, Census and Ookla data. Not affiliated with or endorsed by SpaceX or Starlink.
 
 <HowItsBuilt />
 
