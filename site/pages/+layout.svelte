@@ -5,6 +5,8 @@
 	import { base } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { TIER_COLORS } from '../components/tierColors.js';
+	import { AUTHOR, REPO_URL } from '../components/author.js';
+	import SiteFooter from '../components/SiteFooter.svelte';
 	export let data;
 
 	// open on screens wide enough for the sidebar, collapsed on small ones so it doesn't cover the page
@@ -14,8 +16,17 @@
 	});
 </script>
 
-<EvidenceDefaultLayout {data}>
-	<slot slot="content" />
+<!-- The header names the site and its author in place of the Evidence logo; the GitHub icon opens the repo. -->
+<EvidenceDefaultLayout
+	{data}
+	title="Starlink market model by {AUTHOR.name}"
+	githubRepo={REPO_URL}
+	builtWithEvidence={false}
+>
+	<svelte:fragment slot="content">
+		<slot />
+		<SiteFooter />
+	</svelte:fragment>
 </EvidenceDefaultLayout>
 
 <!--
@@ -32,7 +43,7 @@
 			<dt><span class="swatch" style="background: {TIER_COLORS['Grow']}"></span>Grow</dt>
 			<dd>Good fit, but a smaller or middling market.</dd>
 			<dt><span class="swatch" style="background: {TIER_COLORS['Hold']}"></span>Hold</dt>
-			<dd>Strong demand, but the network there is likely full. Washington and Georgia only, on assumed capacity.</dd>
+			<dd>Strong demand, but the network there is likely full. Only in states with a capacity check, on assumed capacity.</dd>
 			<dt><span class="swatch" style="background: {TIER_COLORS['Low priority']}"></span>Low priority</dt>
 			<dd>Already well served, weak fit, or median income under $40,000.</dd>
 			<dt><span class="swatch" style="background: {TIER_COLORS['Insufficient data']}"></span>Not scored</dt>
