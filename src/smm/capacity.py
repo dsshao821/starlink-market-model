@@ -5,8 +5,9 @@ CelesTrak shell counts (`make celestrak-latest`). Writes:
 
 - data/processed/hex_capacity.parquet     one row per (hex, county): residential homes, unserved (no
                                           terrestrial 100/20) and served homes, Starlink-listed homes,
-                                          BEAD award counts, and the hex's latitude, latitude factor
-                                          and area scale
+                                          BEAD award counts (terrestrial ones also counted at unserved
+                                          homes alone), and the hex's latitude, latitude factor and
+                                          area scale
 - data/processed/county_capacity.parquet  one row per county in those states: unserved homes, the share
                                           in hexes over the ceiling, hex counts, BEAD counts, the
                                           window-closing flag, the v1 tier and the tier with Hold
@@ -72,6 +73,9 @@ def build_parts(con: duckdb.DuckDBPyConnection, location_files: dict[str, Path],
                count(*) FILTER (WHERE l.served_100_20)                          AS served,
                count(*) FILTER (WHERE l.starlink_listed)                        AS starlink_listed,
                count(b.location_id) FILTER (WHERE b.terrestrial)                AS bead_terrestrial,
+               -- BEAD eligibility was set on earlier FCC maps; some awarded homes have terrestrial 100/20 on
+               -- this one. Only awards at homes this map calls unserved count toward window closing.
+               count(b.location_id) FILTER (WHERE b.terrestrial AND NOT l.served_100_20) AS bead_terrestrial_unserved,
                count(b.location_id) FILTER (WHERE b.fiber)                      AS bead_fiber,
                count(b.location_id) FILTER (WHERE b.spacex)                     AS bead_spacex,
                count(b.location_id) FILTER (WHERE b.amazon_leo)                 AS bead_amazon_leo
@@ -98,28 +102,38 @@ def build_parts(con: duckdb.DuckDBPyConnection, location_files: dict[str, Path],
     matched = con.execute("""
         SELECT b.state, count(*) AS awards, count(l.location_id) AS matched,
                count(l.location_id) FILTER (WHERE l.residential) AS residential,
-               count(*) FILTER (WHERE b.spacex) AS spacex, count(l.location_id) FILTER (WHERE b.spacex) AS spacex_matched
+               count(*) FILTER (WHERE b.spacex) AS spacex, count(l.location_id) FILTER (WHERE b.spacex) AS spacex_matched,
+               count(l.location_id) FILTER (WHERE b.terrestrial AND l.residential) AS terrestrial_matched,
+               count(l.location_id) FILTER (WHERE b.terrestrial AND l.residential AND l.served_100_20)
+                   AS terrestrial_at_served
         FROM bead b LEFT JOIN loc l ON l.state = b.state AND l.location_id = b.location_id
         GROUP BY 1 ORDER BY 1""").fetchall()
     return {"bad_res8": bad, "hexes": len(hex_ids),
             "bead": {r[0]: {"awards": r[1], "matched": r[2], "matched_residential": r[3],
-                            "spacex": r[4], "spacex_matched": r[5]} for r in matched}}
+                            "spacex": r[4], "spacex_matched": r[5], "terrestrial_matched": r[6],
+                            "terrestrial_at_served": r[7]} for r in matched}}
 
 
 def county_capacity(con: duckdb.DuckDBPyConnection, score_file: Path, cfg: dict) -> list[dict]:
-    """Per county in the capacity states: hold share, BEAD counts, window closing, tier with Hold."""
+    """Per county in the capacity states: hold share, BEAD counts, window closing, tier with Hold.
+
+    bead_terrestrial_share is terrestrial awards at homes this FCC map lists without terrestrial 100/20, over
+    all such homes, so it can't pass 100%. bead_terrestrial counts every terrestrial award, including ones at
+    homes the map now lists as served (BEAD eligibility was set on earlier maps)."""
     p = hold.Params.from_config(cfg["capacity"]).check()
     by_county = hold.counties(con, "hex_parts", p)
     tiers = dict(con.execute(f"SELECT county_fips, tier FROM read_parquet('{score_file}')").fetchall())
     bead = {r[0]: r[1:] for r in con.execute(
         "SELECT county_fips, sum(bead_terrestrial), sum(bead_fiber), sum(bead_spacex), sum(bead_amazon_leo), "
-        "sum(served), sum(starlink_listed) FROM hex_parts GROUP BY 1").fetchall()}
+        "sum(served), sum(starlink_listed), sum(bead_terrestrial_unserved) FROM hex_parts GROUP BY 1").fetchall()}
     min_window = float(cfg["bead"]["window_closing_min_share"])
     out = []
     for fips, c in by_county.items():
-        terr, fiber, spacex, leo, served, star = (int(v) for v in bead[fips])
+        terr, fiber, spacex, leo, served, star, terr_unserved = (int(v) for v in bead[fips])
         unserved = int(c["unserved"])
-        share = terr / unserved if unserved else None
+        share = terr_unserved / unserved if unserved else None
+        if share is not None and not 0 <= share <= 1:
+            raise ValueError(f"{fips}: BEAD share of unserved homes is {share:.3f}, outside 0 to 1")
         row = {
             "county_fips": fips, "state": c["state"], "residential_locations": int(c["residential"]),
             "unserved_locations": unserved, "served_share_locations": served / c["residential"] if c["residential"] else None,
@@ -127,7 +141,7 @@ def county_capacity(con: duckdb.DuckDBPyConnection, score_file: Path, cfg: dict)
             "unserved_in_hold": int(c["unserved_in_hold"]), "hold_share": c["hold_share"],
             "hexes": int(c["hexes"]), "hold_hexes": int(c["hold_hexes"]),
             "bead_terrestrial": terr, "bead_fiber": fiber, "bead_spacex": spacex, "bead_amazon_leo": leo,
-            "bead_terrestrial_share": share, "window_closing": bool(share is not None and share >= min_window),
+            "bead_terrestrial_unserved": terr_unserved, "bead_terrestrial_share": share, "window_closing": bool(share is not None and share >= min_window),
             "tier_v1": tiers.get(fips),
         }
         row["tier"] = hold.tier(row["tier_v1"], row["hold_share"], p)
@@ -184,6 +198,9 @@ def main() -> int:
         if b:
             print(f"  BEAD: {b['matched']:,} of {b['awards']:,} award locations found in the FCC files "
                   f"({b['spacex_matched']:,} of {b['spacex']:,} Starlink awards)")
+            if b.get("terrestrial_matched"):
+                print(f"  BEAD: {b['terrestrial_at_served']:,} of {b['terrestrial_matched']:,} terrestrial award homes "
+                      f"already have terrestrial 100/20 on this FCC map; window closing counts only the rest")
     if s["bad_res8"]:
         print(f"WARNING: {s['bad_res8']} FCC hex ids weren't valid H3 cells and were skipped")
     print(f"Wrote {HEX_PARQUET.name}, {COUNTY_PARQUET.name} and {META_JSON.name}. Next: `make capacity-check`.")

@@ -252,7 +252,9 @@ and the MCP `what_if` tool and `make capacity-check` show how far Hold moves whe
   (`export_territory_list` with level hex) let you sell the hexes that aren't full inside a Hold county.
 - **Window closing** (a flag, not in the score): BEAD awards for fiber, cable or fixed wireless cover at least 25% of
   a county's unserved homes, so new terrestrial service is coming in the next few years. Sell now, expect churn.
-  BEAD awards to Starlink and Amazon Leo are counted separately.
+  BEAD awards to Starlink and Amazon Leo are counted separately. Only awards at homes the FCC map lists without
+  terrestrial 100/20 count: states set BEAD eligibility on earlier maps, and some awarded homes already have 100/20
+  on this one, so counting every award against the unserved homes could pass 100%.
 
 **Validation: what the comparison with Starlink's prices can and can't show.** Hasan (arXiv 2611.34050) priced
 Starlink at about 166,000 H3 resolution-6 cells in October to December 2026. By December, outside Alaska, Starlink

@@ -150,15 +150,17 @@ def test_export_with_the_capacity_model(tmp_path):
     con = duckdb.connect()
     con.execute("""CREATE TABLE c (county_fips VARCHAR, state VARCHAR, tier_v1 VARCHAR, tier VARCHAR, hold_share DOUBLE,
                    hexes INT, hold_hexes INT, unserved_locations INT, bead_terrestrial INT, bead_fiber INT,
-                   bead_spacex INT, bead_amazon_leo INT, bead_terrestrial_share DOUBLE, window_closing BOOLEAN)""")
-    con.execute("INSERT INTO c VALUES (?, 'AL', ?, 'Hold', 0.8, 2, 1, 500, 0, 0, 40, 0, 0.0, false), "
-                "(?, 'AL', 'Low priority', 'Low priority', 1.0, 1, 1, 100, 60, 60, 0, 0, 0.6, true)",
+                   bead_spacex INT, bead_amazon_leo INT, bead_terrestrial_unserved INT, bead_terrestrial_share DOUBLE,
+                   window_closing BOOLEAN)""")
+    # the Low priority county has 75 terrestrial awards, 15 of them at homes the map already lists as served
+    con.execute("INSERT INTO c VALUES (?, 'AL', ?, 'Hold', 0.8, 2, 1, 500, 0, 0, 40, 0, 0, 0.0, false), "
+                "(?, 'AL', 'Low priority', 'Low priority', 1.0, 1, 1, 100, 75, 60, 0, 0, 60, 0.6, true)",
                 [held, tiers[held], closing])
     con.execute(f"COPY c TO '{tmp_path / 'cap.parquet'}' (FORMAT parquet)")
     con.execute(f"""COPY (SELECT '85264003fffffff' AS h3, '{held}' AS county_fips, 'AL' AS state, 33.123456 AS lat,
                     -86.5 AS lon, 0.91 AS lat_factor, 1.0 AS area_scale, 600 AS residential, 500 AS unserved,
-                    100 AS served, 600 AS starlink_listed, 0 AS bead_terrestrial, 0 AS bead_fiber, 40 AS bead_spacex,
-                    0 AS bead_amazon_leo) TO '{tmp_path / 'hex.parquet'}' (FORMAT parquet)""")
+                    100 AS served, 600 AS starlink_listed, 0 AS bead_terrestrial, 0 AS bead_terrestrial_unserved,
+                    0 AS bead_fiber, 40 AS bead_spacex, 0 AS bead_amazon_leo) TO '{tmp_path / 'hex.parquet'}' (FORMAT parquet)""")
     meta = {"states": ["AL"], "h3_resolution": 5, "celestrak_snapshot": "2026-12-22", "footprint_deg": 8.45,
             "shells": [{"inclination": 53.1, "satellites": 4400}],
             "bead": {"AL": {"awards": 120, "matched": 100, "spacex": 40, "spacex_matched": 40}}}
@@ -175,6 +177,8 @@ def test_export_with_the_capacity_model(tmp_path):
     assert by[held]["tier"] == "Hold" and by[held]["tier_v1"] == tiers[held] and by[held]["capacity_modelled"] == "True"
     assert "Hold: 80% of its homes" in by[held]["reason"]
     assert by[closing]["tier"] == "Low priority" and "Window closing: BEAD will bring" in by[closing]["reason"]
+    assert "to 60% of its unserved homes" in by[closing]["reason"]
+    assert (by[closing]["bead_terrestrial"], by[closing]["bead_terrestrial_unserved"]) == ("75", "60")
     other = next(f for f in fips if f not in (held, closing))
     assert by[other]["capacity_modelled"] == "False" and by[other]["hold_share"] == ""
     hexes = list(csv.DictReader(open(out / "h.csv")))
@@ -190,3 +194,34 @@ def test_export_with_the_capacity_model(tmp_path):
         export(sp, write_shapes(tmp_path, fips), cfg, dt.date(2026, 12, 22), county_csv=out / "c.csv",
                meta_csv=out / "m.csv", geojson=out / "g.geojson", hex_csv=out / "h.csv",
                capacity_paths=(tmp_path / "stale.parquet", tmp_path / "hex.parquet", tmp_path / "meta.json"))
+
+
+def test_export_refuses_a_bead_share_over_100_percent(tmp_path):
+    """A share of unserved homes over 1 means awards at served homes were counted: stop before the site shows it."""
+    import pytest
+
+    sp = scored_parquet(tmp_path)
+    tiers = dict(duckdb.sql(f"SELECT county_fips, tier FROM read_parquet('{sp}')").fetchall())
+    fips = next(f for f, t in tiers.items() if t == "Low priority")
+    con = duckdb.connect()
+    con.execute(f"""COPY (SELECT '{fips}' AS county_fips, 'AL' AS state, 'Low priority' AS tier_v1,
+                    'Low priority' AS tier, 0.0 AS hold_share, 1 AS hexes, 0 AS hold_hexes, 100 AS unserved_locations,
+                    142 AS bead_terrestrial, 0 AS bead_fiber, 0 AS bead_spacex, 0 AS bead_amazon_leo,
+                    142 AS bead_terrestrial_unserved, 1.42 AS bead_terrestrial_share, true AS window_closing)
+                    TO '{tmp_path / 'cap.parquet'}' (FORMAT parquet)""")
+    con.execute(f"""COPY (SELECT '85264003fffffff' AS h3, '{fips}' AS county_fips, 'AL' AS state, 33.1 AS lat,
+                    -86.5 AS lon, 0.91 AS lat_factor, 1.0 AS area_scale, 600 AS residential, 100 AS unserved,
+                    500 AS served, 600 AS starlink_listed, 142 AS bead_terrestrial, 142 AS bead_terrestrial_unserved,
+                    0 AS bead_fiber, 0 AS bead_spacex, 0 AS bead_amazon_leo) TO '{tmp_path / 'hex.parquet'}' (FORMAT parquet)""")
+    meta = {"states": ["AL"], "h3_resolution": 5, "celestrak_snapshot": "2026-12-22", "footprint_deg": 8.45,
+            "shells": [{"inclination": 53.1, "satellites": 4400}],
+            "bead": {"AL": {"awards": 142, "matched": 142, "spacex": 0, "spacex_matched": 0}}}
+    (tmp_path / "meta.json").write_text(json.dumps(meta))
+    import copy
+    cfg = copy.deepcopy(config())
+    cfg["capacity"]["states"] = ["AL"]
+    out = tmp_path / "site"
+    with pytest.raises(SystemExit, match="outside 0 to 1"):
+        export(sp, write_shapes(tmp_path, list(tiers)), cfg, dt.date(2026, 12, 22), county_csv=out / "c.csv",
+               meta_csv=out / "m.csv", geojson=out / "g.geojson", hex_csv=out / "h.csv",
+               capacity_paths=(tmp_path / "cap.parquet", tmp_path / "hex.parquet", tmp_path / "meta.json"))

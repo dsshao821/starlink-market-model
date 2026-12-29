@@ -164,7 +164,7 @@ def test_bead_joins_awardees_and_keeps_only_the_capacity_states(tmp_path):
     s = bead.build(cfg, raw=tmp_path / "bead", out=tmp_path / "b.parquet")
     assert set(s["states"]) == {"WA", "GA"}                                  # the Texas row with a clashing id is out
     wa = s["states"]["WA"]
-    assert wa == {"locations": 100 + 300 + 50 + 40 + 10 + 5, "terrestrial": 140, "fiber": 140, "spacex": 355,
+    assert wa == {"locations": 20 + 100 + 300 + 50 + 40 + 10 + 5, "terrestrial": 160, "fiber": 160, "spacex": 355,
                   "amazon_leo": 10, "no_technology": 0, "no_awardee": 0}
     assert s["states"]["GA"]["spacex"] == 200
 
@@ -195,7 +195,8 @@ def test_hexes_split_by_county_and_match_award_locations(built):
     st = built["stats"]
     assert st["hexes"] == len(world.PLACES) and st["bad_res8"] == 0
     wa = st["bead"]["WA"]
-    assert (wa["awards"], wa["matched"], wa["spacex"], wa["spacex_matched"]) == (505, 500, 355, 350)
+    assert (wa["awards"], wa["matched"], wa["spacex"], wa["spacex_matched"]) == (525, 520, 355, 350)
+    assert (wa["terrestrial_matched"], wa["terrestrial_at_served"]) == (160, 15)     # Seattle's 15 at served homes
     n = built["con"].execute("SELECT count(*), sum(residential), sum(unserved) FROM hex_parts").fetchone()
     assert n == (len(world.PLACES), sum(p[5] + p[6] for p in world.PLACES), sum(p[5] for p in world.PLACES))
 
@@ -215,6 +216,20 @@ def test_window_closing_and_bead_counts(built):
     assert c["53019"]["bead_amazon_leo"] == 10
     assert not c["53041"]["window_closing"]                                 # 100 of 800 is under 25%
     assert (c["53041"]["bead_fiber"], c["53041"]["bead_spacex"]) == (100, 300)
+
+
+def test_bead_share_counts_only_awards_at_unserved_homes(built):
+    """Seattle: 20 fiber awards, 15 at homes the FCC map lists with cable 100/20 and 5 at its 5 unserved homes.
+    Counting all 20 against 5 unserved homes would say 400%."""
+    king = built["counties"]["53033"]
+    assert (king["bead_terrestrial"], king["bead_terrestrial_unserved"], king["unserved_locations"]) == (20, 5, 5)
+    assert king["bead_terrestrial_share"] == 1 and king["window_closing"]
+    for fips, c in built["counties"].items():
+        assert c["bead_terrestrial_unserved"] <= min(c["bead_terrestrial"], c["unserved_locations"]), fips
+        assert c["bead_terrestrial_share"] is None or 0 <= c["bead_terrestrial_share"] <= 1, fips
+    n = built["con"].execute("SELECT count(*) FROM hex_parts WHERE bead_terrestrial_unserved > unserved "
+                             "OR bead_terrestrial_unserved > bead_terrestrial").fetchone()[0]
+    assert n == 0
 
 
 def test_a_higher_ceiling_lifts_hold_and_a_higher_take_rate_brings_it_back(built):
