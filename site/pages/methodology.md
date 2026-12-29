@@ -3,7 +3,13 @@ title: Methodology
 ---
 
 ```sql info
-select * from meta.build_info
+-- capacity_states is stored as state codes separated by spaces, e.g. 'WA GA CA';
+-- capacity_states_text reads 'WA and GA' for two states, 'WA, GA and CA' for three or more
+with b as (select *, string_split(capacity_states, ' ') as st from meta.build_info)
+select * exclude (st),
+    case when len(st) <= 1 then capacity_states
+        else array_to_string(st[1:len(st) - 1], ', ') || ' and ' || st[len(st)] end as capacity_states_text
+from b
 ```
 
 ```sql sensitivity
@@ -46,7 +52,7 @@ Each input becomes a percentile rank across counties, from 0 (lowest) to 1 (high
 - **Push:** score in the top quarter and fit in the top half, so a big market can't carry a weak fit.
 - **Grow:** score in the top half with fit out of the bottom quarter, or fit in the top quarter at any size (a good fit in a smaller market).
 - **Low priority:** everything else.
-- **Hold** (only in <Value data={info} column=capacity_states />): a county that would be Push or Grow, but where at least <Value data={info} column=hold_min_share fmt=pct0 /> of its homes without terrestrial 100/20 are in hexes over the assumed cell capacity. See the capacity check below.
+- **Hold** (modelled in <Value data={info} column=capacity_states_text /> only): a county that would be Push or Grow, but where at least <Value data={info} column=hold_min_share fmt=pct0 /> of its homes without terrestrial 100/20 are in hexes over the assumed cell capacity. See the capacity check below.
 
 Score tracks market size closely. That is why a big metro with good service but many unserved households in total, such as Los Angeles, can still rank high, and why Grow also needs fit.
 

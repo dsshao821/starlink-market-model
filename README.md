@@ -4,7 +4,7 @@
 
 **Where should Starlink sell next, and where should it hold back?** A public, reproducible model that scores US counties (and, in Washington, Georgia and California, Starlink-cell-sized hexes) on unmet demand, ability to pay, competition and likely network capacity.
 
-> Unofficial personal project. Not affiliated with or endorsed by SpaceX or Starlink.
+> Unofficial personal project by Dan Shao, data engineer ([GitHub](https://github.com/dsshao821), [LinkedIn](https://www.linkedin.com/in/dsshao/)). Not affiliated with or endorsed by SpaceX or Starlink.
 > This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.
 
 ## Takeaway
@@ -43,6 +43,7 @@ counties to 36. [The write-up](https://dsshao821.github.io/starlink-market-model
 | 6. Automation | done |
 | 7. Capacity model (WA, GA and CA) | done |
 | 8. Polish (sensitivity, write-up, README) | done |
+| Automated end-to-end rebuild | done ([how it works](docs/pipeline.md)) |
 
 ## Quick start
 
@@ -50,7 +51,7 @@ counties to 36. [The write-up](https://dsshao821.github.io/starlink-market-model
 uv sync
 cp .env.example .env          # paste your Census API key into .env
 make acs                      # pull ACS county tables -> data/processed/acs_county.parquet
-# download the FCC files by hand: see data/raw/fcc/README.md
+make fetch-fcc-summaries      # the three nationwide FCC files, via the FCC API (FCC_USERNAME and FCC_API_TOKEN in .env)
 make fcc-profile              # print the label values in the FCC files; set them in config/weights.yaml
 make county                   # build data/processed/county_base.parquet
 make starlink-check           # how much does Starlink coverage vary by county?
@@ -67,6 +68,7 @@ make sensitivity              # move each weight and assumption 20% down and up:
 make tier-map                 # redraw docs/tier-map.svg (the map at the top of this README) from the committed build
 make freshness                # is the committed build on the newest FCC, ACS and Ookla releases?
 make rebuild                  # after a new release: every step above from acs to eval, plus the badge
+make pipeline                 # or all of it, downloads included, the way the rebuild workflow does (docs/pipeline.md)
 ```
 
 Weekend 7 adds the capacity model for Washington and Georgia, and California followed (the states are
@@ -127,15 +129,16 @@ Pull request builds always run, as a check.
 
 ## Automation
 
-Three scheduled GitHub Actions workflows keep the model current. They start once this is on main.
+Four GitHub Actions workflows keep the model current. They start once this is on main.
 
 | Workflow | When | What it does |
 | --- | --- | --- |
 | `data-check` | 15:23 UTC on the 3rd of each month, or by hand | Checks whether the FCC, Census ACS or Ookla has published data newer than the committed build (`make freshness`), commits the result to `docs/freshness.json` and the badge above, and opens an issue labelled `data-update` with the rebuild steps when something is new. It closes the issue once the build catches up, and fails if a source can't be checked. |
 | `celestrak` | 13:17 UTC every day, or by hand | Downloads CelesTrak's Starlink orbital elements once and commits counts by shell to the `celestrak-snapshots` branch: `starlink_daily.csv` (satellites at operating altitude per inclination band, one row a day) and `starlink_shells_latest.csv`. The capacity model (milestone 7) reads them. |
 | `site` | Every push to main that changes `site/` | Rebuilds and redeploys the site (see Site). |
+| `rebuild` | After `data-check` finds a newer release, by hand, and on pull requests that change the pipeline | Downloads every source (FCC summaries and location files through the FCC API, ACS, Ookla, BEAD, the CelesTrak snapshot), checks them against `config/contracts.yaml`, rebuilds the model one FCC release at a time, publishes each release's derived outputs and manifest to the `data-builds` branch and opens a pull request with the new site data. Run it by hand to backfill older FCC releases. Failures and stale sources open an issue labelled `pipeline-alert`. See [docs/pipeline.md](docs/pipeline.md). |
 
-**What isn't automated: the rebuild itself.** The FCC files are downloaded by hand and stay on your machine, so when the `data-update` issue opens: set the new release in `config/weights.yaml` (the issue lists the lines), download new FCC files if the FCC is the new one, run `make rebuild`, and open a pull request with the files under `site/sources/`, `site/static/counties.geojson` and `docs/freshness.*`. Merging it redeploys the site.
+**The rebuild is automated end to end.** When the monthly check finds a new FCC, ACS or Ookla release, `rebuild` builds it on a GitHub runner and opens a pull request with the files under `site/sources/`, `site/static/counties.geojson`, `docs/` and the new release in `config/weights.yaml`, with the tier changes and any contract findings in its description. Merging it redeploys the site (when `SITE_AUTO_DEPLOY` allows). It needs two settings: a `CENSUS_API_KEY` repository secret (the Census API answers nothing without a key, so the rebuild stops before downloading anything), and Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests" (without it, the rebuild opens an issue pointing to its branch instead). `make fetch-raw` then `make rebuild` still work on your own machine.
 
 **The FCC check needs an API token.** The FCC lists its release dates only through its public data API, which needs an FCC National Broadband Map account. Add `FCC_USERNAME` and `FCC_API_TOKEN` as repository secrets (Settings > Secrets and variables > Actions). Without them the FCC shows as "not checked" (the badge says so) and the next as-of date is printed instead. The ACS and Ookla checks need no key.
 

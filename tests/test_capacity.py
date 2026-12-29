@@ -77,7 +77,7 @@ def test_locations_count_each_home_once_and_apply_the_service_rule(tmp_path):
     assert s["residential"] == sum(p[5] + p[6] for p in wa)                 # one business-only home per place is out
     assert s["served_100_20"] == sum(p[6] for p in wa)                     # slow and high-latency offers don't count
     assert s["starlink_listed"] == s["residential"]
-    assert s["as_of"].isoformat() == "2026-06-30"
+    assert s["as_of"].isoformat() == world.AS_OF
     # without the low-latency rule, the 100/20 high-latency offers count as service
     cfg["capacity"]["require_low_latency"] = False
     s2 = locations.build_state("WA", cfg, root=root, out_dir=tmp_path / "x")
@@ -87,8 +87,8 @@ def test_locations_count_each_home_once_and_apply_the_service_rule(tmp_path):
 def test_locations_refuse_a_different_release_than_the_county_summaries(tmp_path):
     cfg = world.make_config(tmp_path)
     root = world.write_locations(tmp_path)
-    cfg["fcc"]["as_of"] = "2025-12-31"
-    with pytest.raises(SystemExit, match="as of 2026-06-30"):
+    cfg["fcc"]["as_of"] = "2020-12-31"      # any release but the files' own
+    with pytest.raises(SystemExit, match=f"as of {world.AS_OF}"):
         locations.build_state("WA", cfg, root=root, out_dir=tmp_path)
 
 
@@ -112,7 +112,7 @@ def test_locations_read_a_quoted_name_that_first_appears_late_in_a_file(tmp_path
     folder.mkdir(parents=True)
     head = ",".join(locations.REQUIRED)
     row = "1,{name},{loc},10,100,20,1,R,WA,530000000000000,88283082a1fffff\n"
-    with open(folder / "bdc_53_Copper_fixed_broadband_J26_10dec2026.csv", "w") as fh:
+    with open(folder / f"bdc_53_Copper_fixed_broadband_{world.AS_OF_CODE}_10dec2026.csv", "w") as fh:
         fh.write(head + "\n")
         fh.writelines(row.format(name="Plain", loc=i) for i in range(30_000))
         fh.write(row.format(name='"Fusion Cloud Services, Inc."', loc=30_000))

@@ -13,7 +13,8 @@ import h3
 
 from smm.paths import config
 
-AS_OF_CODE = "J26"          # matches fcc.as_of 2026-06-30
+AS_OF = str(config()["fcc"]["as_of"])      # the made-up files are of the configured release
+AS_OF_CODE = ("J" if AS_OF[5:7] == "06" else "D") + AS_OF[2:4]      # 2026-06-30 -> J26
 FIELDS = ["frn", "provider_id", "brand_name", "location_id", "technology", "max_advertised_download_speed",
           "max_advertised_upload_speed", "low_latency", "business_residential_code", "state_usps",
           "block_geoid", "h3_res8_id"]
@@ -172,7 +173,7 @@ def build_world(tmp: Path) -> dict:
     con.execute(f"COPY hex_parts TO '{tmp / 'hex_capacity.parquet'}' (FORMAT parquet)")
     rows = capacity.county_capacity(con, write_score(tmp / "score.parquet"), cfg)
     capacity.write_rows(con, rows, tmp / "county_capacity.parquet")
-    meta = {"states": ["WA", "GA"], "h3_resolution": 5, "fcc_as_of": "2026-06-30", "celestrak_snapshot": snapshot,
+    meta = {"states": ["WA", "GA"], "h3_resolution": 5, "fcc_as_of": AS_OF, "celestrak_snapshot": snapshot,
             "shells": [{"inclination": round(i, 2), "satellites": int(n)} for i, n in shells],
             "footprint_deg": round(window, 2), "bead": stats["bead"], "hexes": stats["hexes"]}
     (tmp / "capacity_meta.json").write_text(__import__("json").dumps(meta))
