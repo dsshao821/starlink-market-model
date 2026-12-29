@@ -12,7 +12,7 @@ hand: save them from that page under those names (the CSVs from its ZIP work too
 
 ```bash
 make bead-profile   # prints each file's columns and the awards per state, technology and awardee
-make bead           # data/processed/bead_locations.parquet: one row per award location in WA and GA
+make bead           # data/processed/bead_locations.parquet: one row per award location in the capacity states
 ```
 
 If a column isn't found, `make bead-profile` names it; add the real name to `bead.columns` in

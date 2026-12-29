@@ -50,7 +50,7 @@ Each input becomes a percentile rank across counties, from 0 (lowest) to 1 (high
 
 Score tracks market size closely. That is why a big metro with good service but many unserved households in total, such as Los Angeles, can still rank high, and why Grow also needs fit.
 
-## Capacity check (Washington and Georgia)
+## Capacity check (Washington, Georgia and California)
 
 Starlink is offered almost everywhere, but a satellite beam can only serve so many homes. Starlink publishes no cell capacity, so this check is a scenario built on stated assumptions, not a measurement.
 
@@ -59,9 +59,9 @@ Starlink is offered almost everywhere, but a satellite beam can only serve so ma
 - **Capacity** in a hex is <Value data={info} column=ceiling_subscribers_per_cell /> subscribers (a 2024 estimate by the Fiber Broadband Association, an industry with a reason to lowball it), scaled by how many Starlink satellites pass over that latitude compared with <Value data={info} column=ceiling_reference_latitude />° N. The satellite counts come from CelesTrak (snapshot <Value data={info} column=celestrak_snapshot />): satellites linger near the latitude of their orbit's tilt, so more pass over Washington than over Georgia.
 - **Window closing** is a flag, not part of the score: BEAD grants will bring fiber, cable or fixed wireless to at least <Value data={info} column=window_closing_min_share fmt=pct0 /> of a county's unserved homes in the next few years. This build has <Value data={info} column=window_closing /> of them. BEAD awards come from BroadbandExpanded's compilation of state final proposals.
 
-Change the capacity or the take rates and the Hold counties change a lot: doubling the capacity takes Hold from 67 counties to 26. Ask the MCP server's `what_if` tool to try other numbers.
+Change the capacity or the take rates and the Hold counties change a lot: doubling the capacity takes Hold from 87 counties to 36. Ask the MCP server's `what_if` tool to try other numbers.
 
-As a check, Starlink's own December 2026 prices (Hasan, arXiv 2611.34050) offered only its pricier Max plan at 75% of its BEAD grant locations in Washington and 41% in Georgia. In this model, 71% of those Washington locations and 51% of the Georgia ones sit in hexes over the assumed capacity. Both put Washington higher, but the paper shares state totals only, so this can't show that the model picks the same places.
+As a check, Starlink's own December 2026 prices (Hasan, arXiv 2611.34050) offered only its pricier Max plan at 75% of its BEAD grant locations in Washington and 41% in Georgia. In this model, 71% of those Washington locations and 51% of the Georgia ones sit in hexes over the assumed capacity. Both put Washington higher, but the paper shares state totals only, so this can't show that the model picks the same places. The paper gives no figure for California, where the model puts 52% of those locations in hexes over the capacity.
 
 ## How robust is it
 
@@ -96,7 +96,7 @@ A **conversion target** is a county where many households were on satellite inte
 - **Speed tests.** Ookla measures all fixed internet in a tile, not Starlink, and tests cluster where people test. That is why it is only 30% of need.
 - **Connecticut.** The ACS now reports Connecticut as 9 planning regions while the FCC uses the 8 old counties. Towns are rolled up to the old counties, so median income there is a household-weighted average of town medians.
 - **Providers at any speed.** The provider counts include providers that sell slower service. Which provider offers 100/20 with which technology needs the FCC's location-level files, which so far are read only for the capacity check.
-- **Capacity is assumed.** Hold rests on an assumed cell capacity and take rates, and only Washington and Georgia are modelled. Hexes on a state border count only that state's homes.
+- **Capacity is assumed.** Hold rests on an assumed cell capacity and take rates, and only Washington, Georgia and California are modelled. Hexes on a state border count only that state's homes.
 - **Counties that changed.** Chugach and Copper River in Alaska were split off in 2019, so the 2015-2019 survey has no row for them and their conversion flag is unknown.
 - **Territories.** American Samoa, Guam, the Northern Mariana Islands and the US Virgin Islands have no ACS county data and are left out.
 
@@ -108,7 +108,7 @@ A **conversion target** is a county where many households were on satellite inte
 | [Census ACS 5-year](https://www.census.gov/programs-surveys/acs) | households, income, internet subscriptions | <Value data={info} column=acs_vintage /> | public domain |
 | [Census ACS 5-year](https://www.census.gov/programs-surveys/acs), before Starlink | satellite subscriptions for the conversion flag | <Value data={info} column=pre_starlink_acs /> | public domain |
 | [Ookla open data](https://registry.opendata.aws/speedtest-global-performance/) | median fixed download per county | <Value data={info} column=ookla_quarter /> | CC BY-NC-SA 4.0 |
-| FCC location-level availability files | homes with and without terrestrial 100/20 per hex (WA and GA) | <Value data={info} column=fcc_as_of /> | US government, public |
+| FCC location-level availability files | homes with and without terrestrial 100/20 per hex (WA, GA and CA) | <Value data={info} column=fcc_as_of /> | US government, public |
 | [BroadbandExpanded BEAD final proposal data](https://broadbandexpanded.com/funding/beadfinalproposaldata) | BEAD awards (window closing) | Aug 27, 2026 version | free with attribution |
 | [CelesTrak](https://celestrak.org) | Starlink satellites by orbital shell | <Value data={info} column=celestrak_snapshot /> | free; usage policy |
 | [Census cartographic boundaries](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html) | county outlines | 2021 | public domain |
