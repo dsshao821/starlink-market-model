@@ -100,12 +100,14 @@ CAPACITY_COLUMNS = {
     "bead_fiber": ("bead_fiber", 0),
     "bead_spacex": ("bead_spacex", 0),
     "bead_amazon_leo": ("bead_amazon_leo", 0),
+    "bead_terrestrial_unserved": ("bead_terrestrial_unserved", 0),
     "bead_terrestrial_share": ("bead_terrestrial_share", 3),
     "window_closing": ("window_closing", None),
 }
 HEX_COLUMNS = {"h3": None, "county_fips": None, "state": None, "lat": 4, "lon": 4, "lat_factor": 4,
                "area_scale": 6, "residential": 0, "unserved": 0, "served": 0, "starlink_listed": 0,
-               "bead_terrestrial": 0, "bead_fiber": 0, "bead_spacex": 0, "bead_amazon_leo": 0}
+               "bead_terrestrial": 0, "bead_terrestrial_unserved": 0, "bead_fiber": 0, "bead_spacex": 0,
+               "bead_amazon_leo": 0}
 
 CONVERSION_NOTE = (" It is a conversion target: many homes had satellite internet before Starlink, "
                    "and few can get cable or fiber at 100/20.")
@@ -160,6 +162,10 @@ def apply_capacity(rows: list[dict], cap: dict[str, dict], cfg: dict) -> None:
             row[new] = _round(c[old], d) if c else None
         row["tier_v1"] = row["tier"]
         if c:
+            share = c["bead_terrestrial_share"]
+            if share is not None and not 0 <= share <= 1:
+                raise SystemExit(f"{row['county_fips']}: BEAD share of unserved homes is {share:.3f}, outside 0 to 1. "
+                                 f"Rerun `make capacity`: it counts only awards at unserved homes.")
             if c["tier_v1"] != row["tier"]:
                 raise SystemExit(f"{row['county_fips']}: county_capacity has tier {c['tier_v1']} but the score has "
                                  f"{row['tier']}. Rerun `make capacity` after `make score`.")
@@ -309,6 +315,9 @@ def capacity_info(rows: list[dict], cfg: dict, meta: dict) -> dict:
         "window_closing": sum(1 for r in rows if r.get("window_closing") is True),
         "bead_award_locations": sum(b["awards"] for b in meta["bead"].values()),
         "bead_matched_locations": sum(b["matched"] for b in meta["bead"].values()),
+        # terrestrial award homes the FCC map already lists with terrestrial 100/20 (left out of window closing)
+        "bead_terrestrial_award_homes": sum(b.get("terrestrial_matched", 0) for b in meta["bead"].values()),
+        "bead_terrestrial_at_served": sum(b.get("terrestrial_at_served", 0) for b in meta["bead"].values()),
     }
 
 

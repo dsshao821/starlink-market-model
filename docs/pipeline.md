@@ -14,7 +14,7 @@ flowchart LR
         fetch[Download<br/>FCC API, Census API,<br/>Ookla S3, BEAD, CelesTrak branch] --> hash[Hash inputs<br/>skip if unchanged]
         hash --> contracts[Contracts and<br/>schema drift]
         contracts --> steps[Same modules as<br/>make rebuild]
-        steps --> quality[Output checks<br/>county count, tier swings]
+        steps --> quality[Output checks<br/>county count, tier swings,<br/>BEAD share at most 100%]
         quality --> out[Partition:<br/>allowlisted outputs,<br/>manifest.json, report.md]
     end
     out --> publish[data-builds branch<br/>releases/release=as-of/]
@@ -95,7 +95,9 @@ the Census API; `smm.bead` finds its columns from a list of candidates).
 
 After the build, output checks compare with the previous build: the county count (an error outside
 3,000-3,300, a warning past 10 counties' change), each tier's count (a warning past a 25% swing) and each
-capacity state's residential locations (a warning past 20%). `smm.sanity_v1`'s hard checks also stop the run.
+capacity state's residential locations (a warning past 20%). A county whose terrestrial BEAD awards cover more
+than 100% of its unserved homes is an error: it means awards at homes the FCC map lists as served were counted.
+`smm.sanity_v1`'s hard checks also stop the run.
 
 ## Alerts
 

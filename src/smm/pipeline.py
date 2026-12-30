@@ -356,6 +356,10 @@ def quality_checks(stats: dict, previous: dict | None) -> list[dict]:
             out.append({"source": "outputs", "level": contracts.WARNING, "kind": "tier_swing",
                         "message": f"{tier}: {n:,} counties, {before:,} in the previous build "
                                    f"({(n - before) / before:+.0%})."})
+    if stats.get("bead_share_over_1"):
+        out.append({"source": "outputs", "level": contracts.ERROR, "kind": "bead_share",
+                    "message": f"{stats['bead_share_over_1']:,} counties have terrestrial BEAD awards for more than "
+                               f"100% of their unserved homes: awards at served homes were counted."})
     for st, n in (stats.get("residential_locations") or {}).items():
         before = (prev.get("residential_locations") or {}).get(st)
         if before and abs(n - before) / before > MAX_RESIDENTIAL_SWING:
@@ -436,6 +440,13 @@ def report_markdown(m: dict) -> str:
         lines.append("Tiers: " + ", ".join(f"{t} {n:,}" for t, n in sorted(shown_tiers(stats).items(), key=lambda x: -x[1]))
                      + f" ({stats.get('counties', 0):,} counties)")
         lines.append("")
+    if "window_closing" in stats:
+        line = f"Window closing: {stats['window_closing']:,} counties."
+        at_served = stats.get("bead_terrestrial_at_served") or {}
+        if at_served:
+            line += (" Terrestrial BEAD award homes the FCC map already lists with terrestrial 100/20 (left out): "
+                     + ", ".join(f"{st} {a:,} of {n:,}" for st, (a, n) in sorted(at_served.items())) + ".")
+        lines += [line, ""]
     mv = m.get("movers")
     if mv is not None:
         if mv["changed"]:
@@ -649,6 +660,18 @@ def publishable(processed: Path, out: Path, states: list[str]) -> tuple[list[dic
             held = dict(con.execute(f"SELECT tier_v1, count(*) FROM read_parquet('{p}') WHERE tier = 'Hold' "
                                     "GROUP BY 1").fetchall())
             stats["hold"], stats["hold_from"] = sum(held.values()), held
+        if "bead_terrestrial_share" in cols:
+            closing, over = con.execute(
+                f"SELECT count(*) FILTER (WHERE window_closing), count(*) FILTER (WHERE bead_terrestrial_share > 1) "
+                f"FROM read_parquet('{p}')").fetchone()
+            stats["window_closing"], stats["bead_share_over_1"] = closing, over
+    meta_file = out / "capacity_meta.json"
+    if meta_file.exists():
+        bead = json.loads(meta_file.read_text()).get("bead") or {}
+        at_served = {st: [b["terrestrial_at_served"], b["terrestrial_matched"]] for st, b in bead.items()
+                     if "terrestrial_at_served" in b}
+        if at_served:
+            stats["bead_terrestrial_at_served"] = at_served
     res: dict = {}
     for st in states:
         loc = processed / f"locations_{st.lower()}.parquet"

@@ -90,6 +90,9 @@ def write_locations(root: Path) -> Path:
 
 
 BEAD_AWARDS = [  # (place, first home, how many, technology code, awardee)
+    # Seattle has 5 unserved homes (0-4) and 25 served: 15 of these 20 awards are at homes the FCC map already
+    # lists with cable 100/20, as happens when BEAD eligibility was set on an earlier map
+    ("seattle", 0, 20, 50, "Northwest Fiber Co"),
     ("lewis", 0, 100, 50, "Northwest Fiber Co"),
     ("lewis", 100, 300, 61, "Space Exploration Technologies Corp."),
     ("okanogan", 0, 50, 61, "Space Exploration Technologies Corp."),

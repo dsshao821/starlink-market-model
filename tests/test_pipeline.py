@@ -366,6 +366,30 @@ def test_quality_checks():
     assert found == {("row_count", "error"), ("row_count", "warning"), ("tier_swing", "warning")}
 
 
+def test_bead_share_over_100_percent_stops_the_build(tmp_path):
+    """A county with terrestrial BEAD awards for more than all its unserved homes is an error, not a warning."""
+    import json
+
+    (tmp_path / "p").mkdir()
+    write_parquet(tmp_path / "p" / "county_capacity.parquet",
+                  "SELECT * FROM (VALUES ('53063', 'Push', 'Hold', 0.42, true), ('53019', 'Low priority', "
+                  "'Low priority', 1.42, true)) t(county_fips, tier_v1, tier, bead_terrestrial_share, window_closing)")
+    (tmp_path / "p" / "capacity_meta.json").write_text(json.dumps(
+        {"bead": {"WA": {"awards": 10, "terrestrial_matched": 8, "terrestrial_at_served": 3}}}))
+    (tmp_path / "out").mkdir()
+    _, stats = pipeline.publishable(tmp_path / "p", tmp_path / "out", [])
+    assert (stats["window_closing"], stats["bead_share_over_1"]) == (2, 1)
+    assert stats["bead_terrestrial_at_served"] == {"WA": [3, 8]}
+    found = [f for f in pipeline.quality_checks(stats, None) if f["kind"] == "bead_share"]
+    assert len(found) == 1 and found[0]["level"] == "error"
+    assert pipeline.quality_checks(stats | {"bead_share_over_1": 0}, None)[0]["kind"] == "row_count"   # no counties
+    report = pipeline.report_markdown({"release": "2026-06-30", "mode": "config", "status": "built", "stats": stats,
+                                       "sources": {"fcc_as_of": "2026-06-30", "acs_vintage": "2020-2024 5-year",
+                                                   "ookla_quarter": "2026 Q2"}})
+    assert "Window closing: 2 counties. Terrestrial BEAD award homes the FCC map already lists" in report
+    assert "WA 3 of 8" in report
+
+
 def test_tier_movers():
     before = {"1": ("A", "Push"), "2": ("B", "Grow"), "3": ("C", "Grow"), "4": ("D", "Low priority")}
     after = {"1": ("A", "Hold"), "2": ("B", "Push"), "3": ("C", "Push"), "4": ("D", "Low priority")}

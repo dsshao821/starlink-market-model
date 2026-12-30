@@ -189,3 +189,31 @@ def test_new_tools_work_over_stdio_schema(m):
 
     out = anyio.run(go)
     assert out is not None
+
+
+def test_bead_share_counts_only_unserved_homes(m):
+    """King County's made-up hex: 20 fiber awards, 15 of them at homes the FCC map lists as served."""
+    bead = m.explain_area("King County, WA")["capacity"]["bead"]
+    assert (bead["terrestrial_awards"], bead["terrestrial_awards_at_unserved_homes"]) == (20, 5)
+    assert bead["terrestrial_share_of_unserved"] == 1.0
+    rows = list(csv.DictReader(io.StringIO(m.export_territory_list(state="WA", level="hex")["csv"])))
+    assert next(x for x in rows if "King" in x["territory_name"])["flags"] == "window closing"
+
+
+def test_a_build_without_the_unserved_award_count_still_caps_the_share(tmp_path):
+    """An older build has bead_terrestrial only: the hex flag then caps each row at its unserved homes."""
+    src = world.site_data_dir(tmp_path)
+    for name in ("county_score.csv", "hex_capacity.csv"):
+        path = src / "counties" / name
+        with open(path, newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        keep = [c for c in rows[0] if c != "bead_terrestrial_unserved"]
+        with open(path, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=keep, extrasaction="ignore")
+            w.writeheader()
+            w.writerows(rows)
+    old = Model.load(src)
+    assert old.has_capacity and not old.has_bead_unserved
+    assert "terrestrial_awards_at_unserved_homes" not in old.explain_area("King County, WA")["capacity"]["bead"]
+    rows = list(csv.DictReader(io.StringIO(old.export_territory_list(state="WA", level="hex")["csv"])))
+    assert next(x for x in rows if "King" in x["territory_name"])["flags"] == "window closing"

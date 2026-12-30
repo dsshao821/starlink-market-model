@@ -75,6 +75,8 @@ CAPACITY_COLUMNS = (
     "capacity_modelled", "tier_v1", "hold_share", "hexes", "hold_hexes", "unserved_locations",
     "bead_terrestrial", "bead_fiber", "bead_spacex", "bead_amazon_leo", "bead_terrestrial_share", "window_closing",
 )
+# Added after weekend 7 (terrestrial BEAD awards at homes this FCC map lists as unserved). Older builds lack it.
+BEAD_UNSERVED_COLUMN = "bead_terrestrial_unserved"
 CAPACITY_PARAMS = ("ceiling_subscribers_per_cell", "take_rate_unserved", "take_rate_served", "hold_min_share")
 NO_CAPACITY_MODEL = ("This build has no capacity model yet, so there is no Hold tier and no cell ceiling or take "
                      "rate to change. Rebuild with `make capacity site-data` (weekend 7) to add it.")
@@ -163,11 +165,15 @@ CAPACITY_DICTIONARY = {
     "hexes": "H3 hexes (resolution in build_info) with homes in the county.",
     "hold_hexes": "Of those, hexes over the ceiling.",
     "unserved_locations": "Residential locations without terrestrial 100/20 Mbps in the FCC location files.",
-    "bead_terrestrial": "Unserved homes with a BEAD award for fiber, cable, fixed wireless or copper.",
-    "bead_fiber": "Of those, fiber awards.",
+    "bead_terrestrial": "Homes with a BEAD award for fiber, cable, fixed wireless or copper. BEAD eligibility was "
+                        "set on earlier FCC maps and by default didn't count unlicensed fixed wireless as service, "
+                        "so some of these homes have terrestrial 100/20 here.",
+    "bead_terrestrial_unserved": "Of those, homes this FCC map lists without terrestrial 100/20 (the window-closing "
+                                 "count).",
+    "bead_fiber": "Fiber awards, of bead_terrestrial.",
     "bead_spacex": "Homes with a BEAD award to Starlink (low-orbit satellite).",
     "bead_amazon_leo": "Homes with a BEAD award to Amazon Leo (formerly Kuiper).",
-    "bead_terrestrial_share": "bead_terrestrial / unserved_locations.",
+    "bead_terrestrial_share": "bead_terrestrial_unserved / unserved_locations (0 to 1).",
     "window_closing": "True when terrestrial BEAD awards cover at least window_closing_min_share of the county's "
                       "unserved homes: sell now, expect churn when the new service arrives.",
 }
@@ -207,6 +213,7 @@ class Model:
     has_providers: bool = False     # and the providers file
     has_capacity: bool = False      # the build has the weekend 7 capacity model (Hold tier and hexes)
     sensitivity: list | None = None  # weekend 8: rows of meta/sensitivity.csv, for the methodology resource
+    has_bead_unserved: bool = False  # the build counts terrestrial BEAD awards at unserved homes on their own
 
     # ---------- loading ----------
 
@@ -249,7 +256,9 @@ class Model:
         if sens_csv.exists():
             with open(sens_csv, newline="") as fh:
                 sens = list(csv.DictReader(fh))
-        return cls(con, info, config(), names, has_comp, has_prov, has_cap, sens)
+        hex_cols = {r[0] for r in con.execute("DESCRIBE hex_parts").fetchall()} if has_cap else set()
+        has_bead_unserved = BEAD_UNSERVED_COLUMN in cols and BEAD_UNSERVED_COLUMN in hex_cols
+        return cls(con, info, config(), names, has_comp, has_prov, has_cap, sens, has_bead_unserved)
 
     # ---------- helpers ----------
 
@@ -265,7 +274,8 @@ class Model:
     @property
     def county_columns(self) -> tuple:
         return (COUNTY_COLUMNS + (COMPETITOR_COLUMNS if self.has_competition else ())
-                + (CAPACITY_COLUMNS if self.has_capacity else ()))
+                + (CAPACITY_COLUMNS if self.has_capacity else ())
+                + ((BEAD_UNSERVED_COLUMN,) if self.has_bead_unserved else ()))
 
     def build_params(self) -> hold.Params:
         """The capacity assumptions this build was made with (from build_info)."""
@@ -496,7 +506,10 @@ class Model:
             "hexes_over_ceiling": [{"h3": h["h3"], "demand": _r(h["demand"], 1), "ceiling": _r(h["ceiling"], 1),
                                     "unserved_homes": int(h["unserved"]), "served_homes": int(h["served"])}
                                    for h in over[:5]],
-            "bead": {"terrestrial_awards": c["bead_terrestrial"], "fiber_awards": c["bead_fiber"],
+            "bead": {"terrestrial_awards": c["bead_terrestrial"],
+                     **({"terrestrial_awards_at_unserved_homes": c[BEAD_UNSERVED_COLUMN]}
+                        if self.has_bead_unserved else {}),
+                     "fiber_awards": c["bead_fiber"],
                      "starlink_awards": c["bead_spacex"], "amazon_leo_awards": c["bead_amazon_leo"],
                      "terrestrial_share_of_unserved": c["bead_terrestrial_share"]},
             "window_closing": {
@@ -724,8 +737,11 @@ class Model:
         p = self.build_params()
         marks = ", ".join(f"'{s}'" for s in states)          # codes come from _scope, so they are known states
         hexes = {h["h3"]: h for h in hold.hexes(self.con, f"(SELECT * FROM hex_parts WHERE state IN ({marks}))", p)}
+        # awards at homes this FCC map lists as unserved; an older build without that count caps each row at its
+        # unserved homes, so the share still can't pass 100%
+        bead_col = BEAD_UNSERVED_COLUMN if self.has_bead_unserved else "least(bead_terrestrial, unserved)"
         main = self._rows(f"""SELECT h3, arg_max(county_fips, residential) AS county_fips,
-                                     sum(bead_terrestrial) AS bead_terrestrial
+                                     sum({bead_col}) AS bead_terrestrial
                               FROM hex_parts WHERE state IN ({marks}) GROUP BY h3""", [])
         counties = {r["county_fips"]: r for r in self._rows(
             "SELECT county_fips, county_name, tier_v1, score_rank FROM county WHERE capacity_modelled", [])}
