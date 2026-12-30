@@ -1,8 +1,10 @@
 ## Rebuild of FCC release 2026-06-30 (latest): **built**
 
-Sources: FCC as of 2026-06-30, ACS 2020-2024 5-year, Ookla 2026 Q3, CelesTrak snapshot 2026-12-28. Capacity model: WA, GA, CA
+Sources: FCC as of 2026-06-30, ACS 2020-2024 5-year, Ookla 2026 Q3, CelesTrak snapshot 2026-12-29. Capacity model: WA, GA, CA
 
 Tiers: Low priority 1,553, Grow 972, Push 608, Hold 87, Insufficient data 1 (3,221 counties)
+
+Window closing: 141 counties. Terrestrial BEAD award homes the FCC map already lists with terrestrial 100/20 (left out): CA 138,939 of 192,363, GA 50,001 of 101,044, WA 36,819 of 117,938.
 
 No county changed tier against the committed site data.
 
@@ -17,31 +19,31 @@ Every source matched its contract; no schema drift or output swings.
 
 | Step | Result | Seconds | Free disk (GB) |
 | --- | --- | ---: | ---: |
-| fetch_summaries | ok | 34.8 | 112.1 |
-| fetch_raw | ok | 263.3 | 110.6 |
-| fetch_raw | ok | 3.9 | 110.6 |
-| fetch Ookla tiles | ok | 8.5 | 110.2 |
-| celestrak-latest | ok | 0.3 | 110.2 |
+| fetch_summaries | ok | 34.6 | 112.1 |
+| fetch_raw | ok | 233.5 | 110.6 |
+| fetch_raw | ok | 4.1 | 110.6 |
+| fetch Ookla tiles | ok | 6.2 | 110.2 |
+| celestrak-latest | ok | 0.4 | 110.2 |
 | hash inputs | ok | 1.3 | 110.2 |
-| unzip location files | ok | 53.6 | 98.7 |
-| check contracts and schema drift | ok | 50.4 | 98.7 |
-| ingest_acs | ok | 3.9 | 98.7 |
-| ingest_acs | ok | 2.8 | 98.7 |
+| unzip location files | ok | 53.8 | 98.7 |
+| check contracts and schema drift | ok | 48 | 98.7 |
+| ingest_acs | ok | 5 | 98.7 |
+| ingest_acs | ok | 3 | 98.7 |
 | build_county_base | ok | 1 | 98.7 |
 | ingest_ookla | ok | 0.9 | 98.7 |
-| ookla_county | ok | 9 | 98.6 |
+| ookla_county | ok | 9.1 | 98.7 |
 | competitors | ok | 1.4 | 98.6 |
 | score_v1 | ok | 0.2 | 98.6 |
 | sanity_v1 | ok | 0.3 | 98.6 |
-| locations | ok | 52.8 | 98.4 |
-| bead | ok | 0.5 | 111.5 |
-| capacity | ok | 3.5 | 111.5 |
+| locations | ok | 52.1 | 98.4 |
+| bead | ok | 0.4 | 111.5 |
+| capacity | ok | 3.4 | 111.5 |
 | capacity_check | ok | 0.3 | 111.5 |
-| export_site | ok | 2.3 | 111.5 |
-| sensitivity | ok | 3.6 | 111.5 |
+| export_site | ok | 2.2 | 111.5 |
+| sensitivity | ok | 3.5 | 111.5 |
 | tier_map | ok | 0.3 | 111.5 |
-| freshness | ok | 0.6 | 111.5 |
-| pytest | ok | 15.1 | 111.4 |
+| freshness | ok | 0.7 | 111.5 |
+| pytest | ok | 15.3 | 111.4 |
 | mcp_eval | ok | 1.6 | 111.4 |
 
 Free disk at the start: 112.3 GB; least during the run: 98.4 GB. Raw files checked against the contracts (unzipped): 13.6 GB.
@@ -84,7 +86,7 @@ Free disk at the start: 112.3 GB; least during the run: 98.4 GB. Raw files check
 | data/raw/bead/LOCATION.parquet | 13.9 | `6bf102dc883a` |
 | data/raw/bead/PROJECT.parquet | 0.3 | `98770767f42d` |
 | data/raw/bead/SUBGRANTEE.parquet | 0.0 | `bc9e03a994f8` |
-| data/celestrak/starlink_shells_latest.csv | 0.0 | `1e49f89c8196` |
+| data/celestrak/starlink_shells_latest.csv | 0.0 | `83e41a21425e` |
 
 ### Published outputs
 
@@ -95,8 +97,8 @@ Free disk at the start: 112.3 GB; least during the run: 98.4 GB. Raw files check
 | county_providers.parquet | 41121 | `678a9a908a99` |
 | ookla_county.parquet | 3220 | `f26eae0999e6` |
 | county_score.parquet | 3221 | `ddfcedb30b85` |
-| county_capacity.parquet | 256 | `758df90a0387` |
-| hex_capacity.parquet | 4475 | `d3ec2abbeec0` |
+| county_capacity.parquet | 256 | `f1d4fdb5dd92` |
+| hex_capacity.parquet | 4475 | `47a292d72b11` |
 | capacity_meta.json |  | `` |
 
-Input key `a4e0131eb67a4bc1`, code `c77599131590e3e4`, commit `f03eaa051c`, built 2026-12-29T19:44:22+00:00.
+Input key `05bfdcefaf2e64a0`, code `5d30a66b6c8ae42d`, commit `2cb07db7af`, built 2026-12-30T01:24:28+00:00.

@@ -8,7 +8,7 @@
     "fcc_as_of": "2026-06-30",
     "acs_vintage": "2020-2024 5-year",
     "ookla_quarter": "2026 Q3",
-    "celestrak_snapshot": "2026-12-28",
+    "celestrak_snapshot": "2026-12-29",
     "bead_version": "2026-08-27"
   },
   "capacity_states": [
@@ -16,40 +16,40 @@
     "GA",
     "CA"
   ],
-  "git_sha": "f03eaa051c0bafb81ce50f3dbcd343b7ecfae9db",
-  "code_version": "c77599131590e3e4",
-  "built_at": "2026-12-29T19:44:22+00:00",
-  "previous_build": "2026-12-29T17:19:46+00:00",
+  "git_sha": "2cb07db7af754184c1f57749bb734a5d56547dfc",
+  "code_version": "5d30a66b6c8ae42d",
+  "built_at": "2026-12-30T01:24:28+00:00",
+  "previous_build": "2026-12-29T19:44:22+00:00",
   "free_gb_start": 112.3,
   "steps": [
     {
       "step": "fetch_summaries",
       "status": "ok",
-      "seconds": 34.8,
+      "seconds": 34.6,
       "free_gb": 112.1
     },
     {
       "step": "fetch_raw",
       "status": "ok",
-      "seconds": 263.3,
+      "seconds": 233.5,
       "free_gb": 110.6
     },
     {
       "step": "fetch_raw",
       "status": "ok",
-      "seconds": 3.9,
+      "seconds": 4.1,
       "free_gb": 110.6
     },
     {
       "step": "fetch Ookla tiles",
       "status": "ok",
-      "seconds": 8.5,
+      "seconds": 6.2,
       "free_gb": 110.2
     },
     {
       "step": "celestrak-latest",
       "status": "ok",
-      "seconds": 0.3,
+      "seconds": 0.4,
       "free_gb": 110.2
     },
     {
@@ -61,25 +61,25 @@
     {
       "step": "unzip location files",
       "status": "ok",
-      "seconds": 53.6,
+      "seconds": 53.8,
       "free_gb": 98.7
     },
     {
       "step": "check contracts and schema drift",
       "status": "ok",
-      "seconds": 50.4,
+      "seconds": 48.0,
       "free_gb": 98.7
     },
     {
       "step": "ingest_acs",
       "status": "ok",
-      "seconds": 3.9,
+      "seconds": 5.0,
       "free_gb": 98.7
     },
     {
       "step": "ingest_acs",
       "status": "ok",
-      "seconds": 2.8,
+      "seconds": 3.0,
       "free_gb": 98.7
     },
     {
@@ -97,8 +97,8 @@
     {
       "step": "ookla_county",
       "status": "ok",
-      "seconds": 9.0,
-      "free_gb": 98.6
+      "seconds": 9.1,
+      "free_gb": 98.7
     },
     {
       "step": "competitors",
@@ -121,19 +121,19 @@
     {
       "step": "locations",
       "status": "ok",
-      "seconds": 52.8,
+      "seconds": 52.1,
       "free_gb": 98.4
     },
     {
       "step": "bead",
       "status": "ok",
-      "seconds": 0.5,
+      "seconds": 0.4,
       "free_gb": 111.5
     },
     {
       "step": "capacity",
       "status": "ok",
-      "seconds": 3.5,
+      "seconds": 3.4,
       "free_gb": 111.5
     },
     {
@@ -145,13 +145,13 @@
     {
       "step": "export_site",
       "status": "ok",
-      "seconds": 2.3,
+      "seconds": 2.2,
       "free_gb": 111.5
     },
     {
       "step": "sensitivity",
       "status": "ok",
-      "seconds": 3.6,
+      "seconds": 3.5,
       "free_gb": 111.5
     },
     {
@@ -163,13 +163,13 @@
     {
       "step": "freshness",
       "status": "ok",
-      "seconds": 0.6,
+      "seconds": 0.7,
       "free_gb": 111.5
     },
     {
       "step": "pytest",
       "status": "ok",
-      "seconds": 15.1,
+      "seconds": 15.3,
       "free_gb": 111.4
     },
     {
@@ -353,11 +353,11 @@
     },
     {
       "name": "data/celestrak/starlink_shells_latest.csv",
-      "bytes": 1060,
-      "sha256": "1e49f89c819638dc4e49bc1c0c9274758723ccc8ec8ebcf1e8fe45a3adfd4d7c"
+      "bytes": 1088,
+      "sha256": "83e41a21425eec7f7d72680cc4607840c29782f64b9cbcac755f11fbd9ccdd8a"
     }
   ],
-  "input_key": "a4e0131eb67a4bc12e52d756991586685739d433023a92a0259c86ddaa348e1c",
+  "input_key": "05bfdcefaf2e64a0d23b58f6e82ac374e621d44323ea7e1afdbb7eadd659801a",
   "fingerprints": {
     "fcc_geo_summary": {
       "columns": [
@@ -795,7 +795,7 @@
     },
     {
       "name": "ookla_county.parquet",
-      "bytes": 137948,
+      "bytes": 138048,
       "rows": 3220,
       "columns": 10,
       "content_hash": "f26eae0999e65bdf6cefa974542123d1"
@@ -809,35 +809,51 @@
     },
     {
       "name": "county_capacity.parquet",
-      "bytes": 16835,
+      "bytes": 17783,
       "rows": 256,
-      "columns": 19,
-      "content_hash": "758df90a03878bad36eceaafcb91bec7"
+      "columns": 20,
+      "content_hash": "f1d4fdb5dd921546af0688cbfc6c4f74"
     },
     {
       "name": "hex_capacity.parquet",
-      "bytes": 152957,
+      "bytes": 159117,
       "rows": 4475,
-      "columns": 16,
-      "content_hash": "d3ec2abbeec002d9ce64c234e9009522"
+      "columns": 17,
+      "content_hash": "47a292d72b114570fe9babcb8c82e603"
     },
     {
       "name": "capacity_meta.json",
-      "bytes": 950
+      "bytes": 1176
     }
   ],
   "stats": {
     "tiers": {
       "Push": 657,
       "Low priority": 1553,
-      "Grow": 1010,
-      "Insufficient data": 1
+      "Insufficient data": 1,
+      "Grow": 1010
     },
     "counties": 3221,
     "hold": 87,
     "hold_from": {
       "Push": 49,
       "Grow": 38
+    },
+    "window_closing": 141,
+    "bead_share_over_1": 0,
+    "bead_terrestrial_at_served": {
+      "CA": [
+        138939,
+        192363
+      ],
+      "GA": [
+        50001,
+        101044
+      ],
+      "WA": [
+        36819,
+        117938
+      ]
     },
     "residential_locations": {
       "WA": 2577599,

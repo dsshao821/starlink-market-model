@@ -6,22 +6,22 @@
   ],
   "h3_resolution": 5,
   "fcc_as_of": "2026-06-30",
-  "celestrak_snapshot": "2026-12-28",
+  "celestrak_snapshot": "2026-12-29",
   "shells": [
     {
       "inclination": 43.0,
-      "satellites": 3186
+      "satellites": 3185
     },
     {
       "inclination": 53.16,
-      "satellites": 3968
+      "satellites": 3962
     },
     {
       "inclination": 70.0,
-      "satellites": 937
+      "satellites": 936
     },
     {
-      "inclination": 97.28,
+      "inclination": 97.29,
       "satellites": 1472
     }
   ],
@@ -32,21 +32,27 @@
       "matched": 264452,
       "matched_residential": 264452,
       "spacex": 23232,
-      "spacex_matched": 22963
+      "spacex_matched": 22963,
+      "terrestrial_matched": 192363,
+      "terrestrial_at_served": 138939
     },
     "GA": {
       "awards": 119657,
       "matched": 113581,
       "matched_residential": 113581,
       "spacex": 13599,
-      "spacex_matched": 12537
+      "spacex_matched": 12537,
+      "terrestrial_matched": 101044,
+      "terrestrial_at_served": 50001
     },
     "WA": {
       "awards": 166503,
       "matched": 160536,
       "matched_residential": 160536,
       "spacex": 29303,
-      "spacex_matched": 28225
+      "spacex_matched": 28225,
+      "terrestrial_matched": 117938,
+      "terrestrial_at_served": 36819
     }
   },
   "hexes": 2905
