@@ -28,13 +28,22 @@ from smm.paths import PROCESSED, ROOT, config
 SPOKANE = "53063"
 
 
-def load(con: duckdb.DuckDBPyConnection, location_files: dict[str, Path], bead_file: Path) -> None:
-    for p in location_files.values():
+def load(con: duckdb.DuckDBPyConnection, location_files: dict[str, Path], bead_file: Path) -> list[str]:
+    """Load the states that have the served_100_20_reliable column. Returns the states skipped, with why."""
+    skipped, ready = [], {}
+    for st, p in location_files.items():
         if not p.exists():
-            raise SystemExit(f"{p} is missing: run `make fcc-locations`")
+            skipped.append(f"{st}: {p.name} is missing (run `python -m smm.locations --state {st}`)")
+            continue
         cols = {r[0] for r in con.execute(f"DESCRIBE SELECT * FROM read_parquet('{p}')").fetchall()}
         if "served_100_20_reliable" not in cols:
-            raise SystemExit(f"{p.name} has no served_100_20_reliable column: rerun `make fcc-locations`")
+            skipped.append(f"{st}: {p.name} predates the served_100_20_reliable column "
+                           f"(rerun `python -m smm.locations --state {st}`)")
+            continue
+        ready[st] = p
+    if not ready:
+        raise SystemExit("No state is ready:\n  " + "\n  ".join(skipped))
+    location_files = ready
     if not bead_file.exists():
         raise SystemExit(f"{bead_file} is missing: run `make bead`")
     unions = " UNION ALL ".join(
@@ -42,6 +51,7 @@ def load(con: duckdb.DuckDBPyConnection, location_files: dict[str, Path], bead_f
         f"served_100_20_reliable FROM read_parquet('{p}')" for st, p in location_files.items())
     con.execute(f"CREATE OR REPLACE TABLE loc AS {unions}")
     con.execute(f"CREATE OR REPLACE TABLE bead AS SELECT state, location_id, terrestrial FROM read_parquet('{bead_file}')")
+    return skipped
 
 
 def county_compare(con: duckdb.DuckDBPyConnection, min_share: float) -> list[dict]:
@@ -133,9 +143,11 @@ def main(argv: list[str] | None = None) -> int:
     states = [s.upper() for s in cfg["capacity"]["states"]]
     min_share = float(cfg["bead"]["window_closing_min_share"])
     con = duckdb.connect()
-    load(con, {st: PROCESSED / f"locations_{st.lower()}.parquet" for st in states},
-         PROCESSED / "bead_locations.parquet")
+    skipped = load(con, {st: PROCESSED / f"locations_{st.lower()}.parquet" for st in states},
+                   PROCESSED / "bead_locations.parquet")
     print(report(county_compare(con, min_share), county_names(), min_share))
+    for line in skipped:
+        print(f"Skipped {line}")
     return 0
 
 

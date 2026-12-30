@@ -59,3 +59,19 @@ def test_locations_mark_only_bead_reliable_technologies(tmp_path):
         f"SELECT count(*) FILTER (WHERE served_100_20), count(*) FILTER (WHERE served_100_20_reliable) "
         f"FROM read_parquet('{s['out']}') WHERE residential").fetchall()
     assert served == reliable + 1
+
+
+def test_a_state_without_the_new_column_is_skipped_not_fatal(tmp_path):
+    con = duckdb.connect()
+    new = tmp_path / "locations_wa.parquet"
+    old = tmp_path / "locations_ca.parquet"
+    con.execute(f"COPY (SELECT 'a' AS location_id, 'h' AS h3_res8, '53063' AS county_fips, true AS residential, "
+                f"false AS served_100_20, false AS served_100_20_reliable) TO '{new}' (FORMAT parquet)")
+    con.execute(f"COPY (SELECT 'b' AS location_id, 'h' AS h3_res8, '06001' AS county_fips, true AS residential, "
+                f"false AS served_100_20) TO '{old}' (FORMAT parquet)")
+    bead_file = tmp_path / "bead.parquet"
+    con.execute(f"COPY (SELECT 'WA' AS state, 'a' AS location_id, true AS terrestrial) TO '{bead_file}' (FORMAT parquet)")
+    skipped = bead_ulfw.load(con, {"WA": new, "CA": old}, bead_file)
+    assert len(skipped) == 1 and skipped[0].startswith("CA:")
+    (r,) = bead_ulfw.county_compare(con, 0.25)
+    assert r["state"] == "WA" and r["window_model"]
