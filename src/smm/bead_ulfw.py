@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 import duckdb
+import h3
 
 from smm.paths import PROCESSED, ROOT, config
 
@@ -50,6 +51,11 @@ def load(con: duckdb.DuckDBPyConnection, location_files: dict[str, Path], bead_f
         f"SELECT '{st}' AS state, location_id, h3_res8, county_fips, residential, served_100_20, "
         f"served_100_20_reliable FROM read_parquet('{p}')" for st, p in location_files.items())
     con.execute(f"CREATE OR REPLACE TABLE loc AS {unions}")
+    # smm.capacity drops homes whose FCC hex id isn't a valid H3 cell, so drop them here too
+    cells = [r[0] for r in con.execute("SELECT DISTINCT h3_res8 FROM loc WHERE h3_res8 IS NOT NULL").fetchall()]
+    bad = [c for c in cells if not h3.is_valid_cell(c)]
+    if bad:
+        con.execute("DELETE FROM loc WHERE list_contains($bad, h3_res8)", {"bad": bad})
     con.execute(f"CREATE OR REPLACE TABLE bead AS SELECT state, location_id, terrestrial FROM read_parquet('{bead_file}')")
     return skipped
 

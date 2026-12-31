@@ -1,9 +1,10 @@
 """The BEAD share under the model's and BEAD's definitions of service (smm.bead_ulfw)."""
 import capacity_world as world
 import duckdb
+import h3
 import pytest
 
-from smm import bead_ulfw, locations
+from smm import bead_ulfw, capacity, locations
 
 
 def make(rows, awards):
@@ -62,10 +63,11 @@ def test_locations_mark_only_bead_reliable_technologies(tmp_path):
 
 
 def test_a_state_without_the_new_column_is_skipped_not_fatal(tmp_path):
+    cell = h3.latlng_to_cell(47.66, -117.43, 8)
     con = duckdb.connect()
     new = tmp_path / "locations_wa.parquet"
     old = tmp_path / "locations_ca.parquet"
-    con.execute(f"COPY (SELECT 'a' AS location_id, 'h' AS h3_res8, '53063' AS county_fips, true AS residential, "
+    con.execute(f"COPY (SELECT 'a' AS location_id, '{cell}' AS h3_res8, '53063' AS county_fips, true AS residential, "
                 f"false AS served_100_20, false AS served_100_20_reliable) TO '{new}' (FORMAT parquet)")
     con.execute(f"COPY (SELECT 'b' AS location_id, 'h' AS h3_res8, '06001' AS county_fips, true AS residential, "
                 f"false AS served_100_20) TO '{old}' (FORMAT parquet)")
@@ -75,3 +77,33 @@ def test_a_state_without_the_new_column_is_skipped_not_fatal(tmp_path):
     assert len(skipped) == 1 and skipped[0].startswith("CA:")
     (r,) = bead_ulfw.county_compare(con, 0.25)
     assert r["state"] == "WA" and r["window_model"]
+
+
+def test_the_model_side_matches_the_capacity_model(tmp_path):
+    built = world.build_world(tmp_path)
+    cfg = built["cfg"]
+    # give one unserved, awarded home a hex id that isn't an H3 cell: both sides have to leave it out
+    wa = tmp_path / "locations_wa.parquet"
+    edited = tmp_path / "edited.parquet"
+    lid = world.loc_id("lewis", 0)
+    duckdb.sql(f"COPY (SELECT * REPLACE (CASE WHEN location_id = '{lid}' THEN 'not-a-cell' ELSE h3_res8 END "
+               f"AS h3_res8) FROM read_parquet('{wa}')) TO '{edited}' (FORMAT parquet)")
+    edited.replace(wa)
+    files = {st: tmp_path / f"locations_{st.lower()}.parquet" for st in ("WA", "GA")}
+    bead_file = tmp_path / "bead_locations.parquet"
+
+    model = duckdb.connect()
+    shells, _, window = capacity.latitude_inputs(cfg)
+    assert capacity.build_parts(model, files, bead_file, cfg, shells, window)["bad_res8"] == 1
+    expected = {r["county_fips"]: r for r in capacity.county_capacity(model, tmp_path / "score.parquet", cfg)}
+
+    check = duckdb.connect()
+    bead_ulfw.load(check, files, bead_file)
+    rows = bead_ulfw.county_compare(check, float(cfg["bead"]["window_closing_min_share"]))
+
+    assert {r["county_fips"] for r in rows} == set(expected)
+    for r in rows:
+        e = expected[r["county_fips"]]
+        assert (r["unserved_model"], r["awards_model"]) == (e["unserved_locations"], e["bead_terrestrial_unserved"])
+        assert r["share_model"] == pytest.approx(e["bead_terrestrial_share"])
+        assert r["window_model"] == e["window_closing"]

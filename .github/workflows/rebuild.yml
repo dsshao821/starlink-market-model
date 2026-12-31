@@ -347,7 +347,7 @@ jobs:
             echo
             cat "partitions/partition-$release/report.md"
             echo
-            echo "The tests and the MCP eval ran inside the rebuild (results above). GitHub holds the other workflows on a pull request opened by Actions until you approve them: approve them before merging to run them again, or they show as failed."
+            echo "On a pull request opened by GitHub Actions the other workflows show as failed with no jobs. The tests and the MCP eval ran inside the rebuild (results above). Push any commit to this branch to run them again."
           } > "$body"
           if [ -n "$open_pr" ]; then
             { echo "A newer build of this release is on branch \`$branch\`."; echo; cat "$body"; } > "$RUNNER_TEMP/newer.md"

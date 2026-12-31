@@ -79,7 +79,8 @@ capacity-check:
 	uv run python -m smm.capacity_check
 
 # The BEAD share with BEAD's own definition of service (unlicensed fixed wireless doesn't count), side by side
-# with the model's. Prints only; needs `make fcc-locations` rerun since the served_100_20_reliable column.
+# with the model's. Prints only. Needs location files built after served_100_20_reliable was added
+# (rerun `make fcc-locations`).
 bead-ulfw:
 	uv run python -m smm.bead_ulfw
 
