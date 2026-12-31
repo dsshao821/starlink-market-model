@@ -1,4 +1,4 @@
-.PHONY: pipeline pipeline-plan pipeline-latest backfill contracts fetch-fcc-summaries sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
+.PHONY: pipeline pipeline-plan pipeline-latest backfill contracts fetch-fcc-summaries sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check bead-ulfw weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
 
 acs:
 	uv run --env-file .env python -m smm.ingest_acs
@@ -77,6 +77,11 @@ capacity:
 
 capacity-check:
 	uv run python -m smm.capacity_check
+
+# The BEAD share with BEAD's own definition of service (unlicensed fixed wireless doesn't count), side by side
+# with the model's. Prints only; needs `make fcc-locations` rerun since the served_100_20_reliable column.
+bead-ulfw:
+	uv run python -m smm.bead_ulfw
 
 weekend7: fetch-raw fcc-locations bead celestrak-latest capacity capacity-check site-data
 
