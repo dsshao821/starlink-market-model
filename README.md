@@ -129,7 +129,7 @@ Pull request builds always run, as a check.
 
 ## Automation
 
-Four GitHub Actions workflows keep the model current. They start once this is on main.
+Four GitHub Actions workflows keep the model current.
 
 | Workflow | When | What it does |
 | --- | --- | --- |
