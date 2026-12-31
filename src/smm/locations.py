@@ -10,6 +10,9 @@ Writes data/processed/locations_<st>.parquet, one row per location:
 - residential      some provider reports residential service there (R or X)
 - served_100_20    a terrestrial provider (not satellite) offers residential 100/20 Mbps,
                    with low latency when capacity.require_low_latency is true
+- served_100_20_reliable  the same, counting only BEAD's "reliable" technologies: fiber, cable, DSL and
+                   fixed wireless on licensed or licensed-by-rule spectrum (codes 10, 40, 50, 71, 72). Unlicensed
+                   fixed wireless (70) and "other" (0) don't count, as in the BEAD NOFO. Only smm.bead_ulfw reads it.
 - starlink_listed  Starlink (technology 61) lists it
 
 Location ids come from the FCC's Location Fabric (licensed through CostQuest). They stay on your
@@ -36,6 +39,9 @@ REQUIRED = ["provider_id", "brand_name", "location_id", "technology", "max_adver
             "max_advertised_upload_speed", "low_latency", "business_residential_code", "state_usps",
             "block_geoid", "h3_res8_id"]
 TERRESTRIAL = (0, 10, 40, 50, 70, 71, 72)
+# BEAD NOFO "Reliable Broadband Service": fiber, cable, DSL, fixed wireless on licensed or hybrid spectrum.
+# The FCC files a licensed/unlicensed hybrid under 71 and a licensed-by-rule hybrid under 72.
+BEAD_RELIABLE = (10, 40, 50, 71, 72)
 NGSO = 61
 # bdc_53_Cable_fixed_broadband_J26_10dec2026.csv -> J26 (June 30, 2026)
 AS_OF = re.compile(r"_fixed_broadband_([JD])(\d{2})_", re.I)
@@ -89,6 +95,7 @@ def location_sql(files: list[Path], state: str, require_low_latency: bool) -> st
     paths = ", ".join("'" + str(f).replace("'", "''") + "'" for f in files)
     latency = "AND low_latency = '1'" if require_low_latency else ""
     terr = ", ".join(str(c) for c in TERRESTRIAL)
+    reliable = ", ".join(str(c) for c in BEAD_RELIABLE)
     return f"""
         WITH rows AS (
             SELECT *, TRY_CAST(technology AS INTEGER) AS tech,
@@ -105,6 +112,7 @@ def location_sql(files: list[Path], state: str, require_low_latency: bool) -> st
             left(any_value(block_geoid), 5)                              AS county_fips,
             bool_or(res)                                                 AS residential,
             bool_or(res AND tech IN ({terr}) AND down >= 100 AND up >= 20 {latency}) AS served_100_20,
+            bool_or(res AND tech IN ({reliable}) AND down >= 100 AND up >= 20 {latency}) AS served_100_20_reliable,
             bool_or(res AND tech = {NGSO} AND (lower(brand_name) LIKE '%starlink%'
                     OR lower(brand_name) LIKE '%space exploration%'))   AS starlink_listed
         FROM rows

@@ -129,7 +129,7 @@ Pull request builds always run, as a check.
 
 ## Automation
 
-Four GitHub Actions workflows keep the model current. They start once this is on main.
+Four GitHub Actions workflows keep the model current.
 
 | Workflow | When | What it does |
 | --- | --- | --- |
@@ -356,17 +356,21 @@ priority 1,553.
 hold 73% of its unserved homes, so 20 of its 58 counties are Hold, including Los Angeles, Orange, Riverside, San
 Diego and San Bernardino. Tiers now: Push 608, Grow 972, Hold 87, Low priority 1,553.
 
-**The BEAD share could pass 100% (fixed 29 December 2026).** Window closing divided every terrestrial BEAD award in
-a county by the homes the June 2026 FCC map lists without terrestrial 100/20, so Spokane read 142% and 77 of 253
-counties passed 100%. States set BEAD eligibility on earlier maps and their own challenge processes, and the June
-2026 map already lists terrestrial 100/20 at many awarded homes: 31% in Washington (36,819 of 117,938), 49% in
-Georgia (50,001 of 101,044) and 72% in California (138,939 of 192,363). Now only awards at homes the map lists as
-unserved count, a share over 100% stops the build, and window closing drops from 183 counties to 141. It isn't in the
-score, so no tier moved. Part of the 55% overall is a difference in definitions: by default BEAD didn't count
-unlicensed fixed wireless as service (from June 2025 those providers could ask states to drop the homes they serve),
-and this model does. In Washington, 15,713 of the 36,819 (43%) are served only by it; in Georgia only 4 are, and
-California wasn't checked. Counting those homes as unserved would add them to both sides of the share, so it could
-move either way. The rest isn't explained yet: some homes may have been built out since eligibility was set.
+**The BEAD share could pass 100% (fixed 29 December 2026).** Window closing divided every terrestrial BEAD award in a
+county by the homes the June 2026 FCC map lists without terrestrial 100/20, so Spokane read 142% and 77 of 253
+counties passed 100%. States set BEAD eligibility on earlier maps and their own challenge processes, and the June 2026
+map already lists terrestrial 100/20 at many awarded homes: 31% in Washington (36,819 of 117,938), 49% in Georgia
+(50,001 of 101,044) and 72% in California (138,939 of 192,363). Now only awards at homes the map lists as unserved
+count, a share over 100% stops the build, and window closing drops from 183 counties to 141. It isn't in the score, so
+no tier moved. Part of the 55% overall is a difference in definitions: by default BEAD didn't count unlicensed fixed
+wireless as service (from June 2025 those providers could ask states to drop the homes they serve), and this model
+does. `make bead-ulfw` shows the share both ways (run 30 December 2026). Of the awarded homes the map lists as served,
+40,846 of California's 138,939 (29%), 15,713 of Washington's 36,819 (43%) and 4 of Georgia's 50,001 are served only by
+unlicensed fixed wireless (or "other" technology). Counting all such homes as unserved, awarded or not, moves
+California's share from 18% to 23% and its window-closing counties from 23 to 31; Washington stays at 41% and 26
+counties, and Georgia at 39% and 92. That is 149 window-closing counties instead of 141. Single counties move much
+more, in both directions (Colusa, CA goes from 1% to 46%). The site keeps the model's definition. The rest of the gap
+isn't explained yet: some homes may have been built out since eligibility was set.
 
 ## Attribution
 
