@@ -1,0 +1,344 @@
+{
+  "release": "2025-06-30",
+  "partition": "release=2025-06-30",
+  "mode": "backfill",
+  "status": "built",
+  "pipeline_version": 1,
+  "sources": {
+    "fcc_as_of": "2025-06-30",
+    "acs_vintage": "2019-2023 5-year",
+    "ookla_quarter": "2025 Q2"
+  },
+  "capacity_states": [],
+  "git_sha": "91ca6d68d6d1ba5493a9fe81fc8902385722bdc8",
+  "code_version": "7dcc92664a36bb8b",
+  "built_at": "2026-12-31T16:08:28+00:00",
+  "previous_build": null,
+  "free_gb_start": 112.3,
+  "steps": [
+    {
+      "step": "fetch_summaries",
+      "status": "ok",
+      "seconds": 35.5,
+      "free_gb": 112.1
+    },
+    {
+      "step": "fetch Ookla tiles",
+      "status": "ok",
+      "seconds": 8.3,
+      "free_gb": 111.8
+    },
+    {
+      "step": "hash inputs",
+      "status": "ok",
+      "seconds": 0.4,
+      "free_gb": 111.8
+    },
+    {
+      "step": "check contracts and schema drift",
+      "status": "ok",
+      "seconds": 0.6,
+      "free_gb": 111.8
+    },
+    {
+      "step": "ingest_acs",
+      "status": "ok",
+      "seconds": 3.6,
+      "free_gb": 111.8
+    },
+    {
+      "step": "ingest_acs",
+      "status": "ok",
+      "seconds": 2.9,
+      "free_gb": 111.8
+    },
+    {
+      "step": "build_county_base",
+      "status": "ok",
+      "seconds": 1.0,
+      "free_gb": 111.8
+    },
+    {
+      "step": "ingest_ookla",
+      "status": "ok",
+      "seconds": 0.7,
+      "free_gb": 111.7
+    },
+    {
+      "step": "ookla_county",
+      "status": "ok",
+      "seconds": 8.7,
+      "free_gb": 111.7
+    },
+    {
+      "step": "competitors",
+      "status": "ok",
+      "seconds": 1.4,
+      "free_gb": 111.7
+    },
+    {
+      "step": "score_v1",
+      "status": "ok",
+      "seconds": 0.2,
+      "free_gb": 111.7
+    },
+    {
+      "step": "sanity_v1",
+      "status": "ok",
+      "seconds": 0.3,
+      "free_gb": 111.7
+    }
+  ],
+  "findings": [],
+  "inputs": [
+    {
+      "name": "raw/fcc/geo_summary.csv",
+      "bytes": 90515100,
+      "sha256": "f02235f5f0c5d18e9802f821dbae7ac76e5fa408818a18a2c0e47c0cb0c04d6d"
+    },
+    {
+      "name": "raw/fcc/provider_list.csv",
+      "bytes": 134658,
+      "sha256": "ec069e15489bdf24b5802f1a90258825448bb24246e6f8238192baa399f85d8f"
+    },
+    {
+      "name": "raw/fcc/provider_summary.csv",
+      "bytes": 39812367,
+      "sha256": "0b6cfe40884627df55e6b5d70bcbed642f51b46b27413ed4145a12ebedcbab0a"
+    },
+    {
+      "name": "data/raw/ookla/fixed_2025q2.parquet",
+      "bytes": 374427578,
+      "sha256": "450286e9e17c8536e7fbedcd752060c1e13ee484bd6944e6ed8b47e2c39af27d"
+    }
+  ],
+  "input_key": "fffb09187a223742778d56434172175185773d27bb948174316437cdc53cbf7c",
+  "fingerprints": {
+    "fcc_geo_summary": {
+      "columns": [
+        [
+          "area_data_type",
+          "VARCHAR"
+        ],
+        [
+          "geography_type",
+          "VARCHAR"
+        ],
+        [
+          "geography_id",
+          "VARCHAR"
+        ],
+        [
+          "geography_desc",
+          "VARCHAR"
+        ],
+        [
+          "geography_desc_full",
+          "VARCHAR"
+        ],
+        [
+          "total_units",
+          "BIGINT"
+        ],
+        [
+          "biz_res",
+          "VARCHAR"
+        ],
+        [
+          "technology",
+          "VARCHAR"
+        ],
+        [
+          "speed_02_02",
+          "DOUBLE"
+        ],
+        [
+          "speed_10_1",
+          "DOUBLE"
+        ],
+        [
+          "speed_25_3",
+          "DOUBLE"
+        ],
+        [
+          "speed_100_20",
+          "DOUBLE"
+        ],
+        [
+          "speed_250_25",
+          "DOUBLE"
+        ],
+        [
+          "speed_1000_100",
+          "DOUBLE"
+        ],
+        [
+          "release",
+          "DATE"
+        ]
+      ],
+      "files": 1,
+      "bytes": 90515100,
+      "rows": 616080
+    },
+    "fcc_provider_summary": {
+      "columns": [
+        [
+          "geography_type",
+          "VARCHAR"
+        ],
+        [
+          "geography_id",
+          "BIGINT"
+        ],
+        [
+          "geography_desc",
+          "VARCHAR"
+        ],
+        [
+          "data_type",
+          "VARCHAR"
+        ],
+        [
+          "provider_id",
+          "BIGINT"
+        ],
+        [
+          "res_st_pct",
+          "DOUBLE"
+        ],
+        [
+          "bus_iv_pct",
+          "DOUBLE"
+        ],
+        [
+          "release",
+          "DATE"
+        ]
+      ],
+      "files": 1,
+      "bytes": 39812367,
+      "rows": 515476
+    },
+    "fcc_provider_list": {
+      "columns": [
+        [
+          "frn",
+          "VARCHAR"
+        ],
+        [
+          "provider_id",
+          "BIGINT"
+        ],
+        [
+          "holding_company",
+          "VARCHAR"
+        ],
+        [
+          "release",
+          "DATE"
+        ]
+      ],
+      "files": 1,
+      "bytes": 134658,
+      "rows": 2887
+    },
+    "ookla_tiles": {
+      "columns": [
+        [
+          "quadkey",
+          "VARCHAR"
+        ],
+        [
+          "tile",
+          "VARCHAR"
+        ],
+        [
+          "tile_x",
+          "DOUBLE"
+        ],
+        [
+          "tile_y",
+          "DOUBLE"
+        ],
+        [
+          "avg_d_kbps",
+          "BIGINT"
+        ],
+        [
+          "avg_u_kbps",
+          "BIGINT"
+        ],
+        [
+          "avg_lat_ms",
+          "BIGINT"
+        ],
+        [
+          "avg_lat_down_ms",
+          "INTEGER"
+        ],
+        [
+          "avg_lat_up_ms",
+          "INTEGER"
+        ],
+        [
+          "tests",
+          "BIGINT"
+        ],
+        [
+          "devices",
+          "BIGINT"
+        ]
+      ],
+      "files": 1,
+      "bytes": 374427578,
+      "rows": 6797378
+    }
+  },
+  "outputs": [
+    {
+      "name": "county_base.parquet",
+      "bytes": 209766,
+      "rows": 3221,
+      "columns": 11,
+      "content_hash": "28b11ff344f11e278d84c77e8df2b9b2"
+    },
+    {
+      "name": "county_competitors.parquet",
+      "bytes": 224326,
+      "rows": 3232,
+      "columns": 15,
+      "content_hash": "a66fb1de9eb20b12134136e0e7fd7386"
+    },
+    {
+      "name": "county_providers.parquet",
+      "bytes": 288442,
+      "rows": 41520,
+      "columns": 7,
+      "content_hash": "6fc436e2706d45f0909c326449d5300d"
+    },
+    {
+      "name": "ookla_county.parquet",
+      "bytes": 137905,
+      "rows": 3219,
+      "columns": 10,
+      "content_hash": "69b0cb27f3e7e478f0f5c7f465d769fa"
+    },
+    {
+      "name": "county_score.parquet",
+      "bytes": 684422,
+      "rows": 3221,
+      "columns": 36,
+      "content_hash": "c062042b6a48f42708baf0fbfee35ff4"
+    }
+  ],
+  "stats": {
+    "tiers": {
+      "Grow": 1005,
+      "Push": 685,
+      "Low priority": 1529,
+      "Insufficient data": 2
+    },
+    "counties": 3221
+  }
+}

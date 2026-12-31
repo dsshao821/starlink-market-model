@@ -1,2 +1,4 @@
 release,mode,status,built_at,acs_vintage,ookla_quarter,celestrak_snapshot,counties,push,grow,low_priority,hold,warnings,input_key,git_sha
 2026-06-30,latest,built,2026-12-30T01:24:28+00:00,2020-2024 5-year,2026 Q3,2026-12-29,3221,608,972,1553,87,0,05bfdcefaf2e64a0,2cb07db7af
+2025-12-31,backfill,built,2026-12-31T16:11:51+00:00,2020-2024 5-year,2025 Q4,,3221,659,1023,1538,,0,3ad923886b83eef6,91ca6d68d6
+2025-06-30,backfill,built,2026-12-31T16:08:28+00:00,2019-2023 5-year,2025 Q2,,3221,685,1005,1529,,0,fffb09187a223742,91ca6d68d6
