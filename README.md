@@ -164,6 +164,7 @@ The site's homepage shows four example answers from three of its tools (`explain
 | `competitor_view` | county FIPS or name | share of homes offered 100/20 by cable, fiber and fixed wireless; competitive pressure and how it moved fit; providers by name; the conversion-target flag and why |
 | `what_if` | weights, cell ceiling, take rates, Hold share, state, n | tier counts before and after, the counties that change tier, the re-ranked top counties |
 | `export_territory_list` | state or Census region, tier, level (county or hex) | a CSV shaped like a CRM territory import: id, name, priority, rank, score, addressable households, flags, rationale |
+| `what_changed` | county, or state and measure (fiber, fixed wireless, cable, terrestrial), from and to release | coverage before and after, the largest gains and losses, tier moves, and a flag where a large provider stopped being reported |
 | `data_freshness` | none | build date, as-of date and county counts per source |
 
 Two resources go with them: `smm://methodology` (the site's methodology page with this build's weights) and `smm://data-dictionary`. Every tool runs a fixed, parameterized DuckDB query; there is no free-form SQL tool.
@@ -178,7 +179,7 @@ If Claude Desktop can't find `uv`, put its full path (from `which uv`) in `comma
 
 **Claude Code.** From the repo folder: `claude mcp add starlink-market-model -- uv --directory "$PWD" run smm-mcp`
 
-**Eval.** `evals/mcp_eval.yaml` holds 28 plain-English questions, the tool call that should answer each and what the answer must contain. `make eval` starts the server over stdio, the way Claude Desktop does, and checks every answer. GitHub Actions runs it with the unit tests on every pull request (`.github/workflows/tests.yml`). The expected numbers are from the current build, so after a rebuild, rerun `make eval` and update any number that moved for a real reason.
+**Eval.** `evals/mcp_eval.yaml` holds 36 plain-English questions, the tool call that should answer each and what the answer must contain. `make eval` starts the server over stdio, the way Claude Desktop does, and checks every answer. GitHub Actions runs it with the unit tests on every pull request (`.github/workflows/tests.yml`). The expected numbers are from the current build, so after a rebuild, rerun `make eval` and update any number that moved for a real reason.
 
 ## Data sources
 

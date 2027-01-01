@@ -4,6 +4,7 @@ The server answers from the same files the site is built from, which are committ
 
 - site/sources/counties/county_score.csv      one row per county (score, inputs, percentiles, tier, reason)
 - site/sources/counties/county_providers.csv  providers by name per county (weekend 5)
+- site/sources/counties/county_history.csv    coverage and tier by FCC release, for what_changed
 - site/sources/meta/build_info.csv            as-of dates, weights and counts for the build
 - site/sources/counties/hex_capacity.csv      weekend 7: hexes in the capacity states, for Hold and what_if
 
@@ -28,12 +29,13 @@ import json
 import math
 import os
 import re
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
 import duckdb
 
-from smm import hold
+from smm import history, hold
 from smm.paths import ROOT, config
 
 DATA_DIR = ROOT / "site" / "sources"
@@ -103,6 +105,21 @@ REGIONS = {
 TERRITORY_MAX_ROWS = 500
 TERRITORY_COLUMNS = ("territory_id", "territory_name", "territory_type", "state", "priority", "national_rank",
                      "score", "addressable_households", "flags", "rationale")
+
+# what_changed: the measure a caller names -> its column in county_history.csv
+MEASURES = {"fiber": "share_fiber_100_20", "fixed_wireless": "share_fixed_wireless_100_20",
+            "cable": "share_cable_100_20", "terrestrial": "share_terrestrial_100_20"}
+BIG_MOVE = 0.10   # a county "gained" or "lost" when its share moved by at least this (10 points)
+NO_HISTORY = ("This build has only one FCC release, so there is nothing to compare. Add older ones with "
+              "`make history BUILDS=<data-builds checkout>`.")
+CHANGE_NOTE = ("These are changes in what providers reported to the FCC. A jump or drop can be a corrected filing "
+               "rather than a network built or removed.")
+DROPPED_NOTE = (f"providers_dropped: a terrestrial provider that reported at least {history.LARGE:.0%} of the county's "
+                f"homes in the earlier release and under a quarter of that in the later one. Treat that county's change "
+                f"as doubtful: it can be a filing change, a sale or a new company name rather than lost service. In the "
+                f"2026-06-30 release Metronet filed most of its homes as business-only, which this model doesn't count.")
+TIER_NOTE = ("Tiers rank counties against each other, so one can change tier while its own coverage barely moves. "
+             "These are tiers before the capacity check (no Hold).")
 
 NO_COMPETITOR_LAYER = ("This build has no competitor layer yet. Rebuild with `make competitors score site-data` "
                        "(weekend 5) to add it.")
@@ -214,6 +231,7 @@ class Model:
     has_capacity: bool = False      # the build has the weekend 7 capacity model (Hold tier and hexes)
     sensitivity: list | None = None  # weekend 8: rows of meta/sensitivity.csv, for the methodology resource
     has_bead_unserved: bool = False  # the build counts terrestrial BEAD awards at unserved homes on their own
+    releases: tuple = ()  # FCC as-of dates in county_history.csv, oldest first
 
     # ---------- loading ----------
 
@@ -251,6 +269,19 @@ class Model:
             con.execute(
                 "CREATE TABLE hex_parts AS SELECT * FROM read_csv(?, header = true, "
                 "types = {'h3': 'VARCHAR', 'county_fips': 'VARCHAR', 'state': 'VARCHAR'})", [str(hex_csv)])
+        history_csv = data_dir / "counties" / "county_history.csv"
+        releases: tuple = ()
+        if history_csv.exists():
+            con.execute(
+                "CREATE TABLE history AS SELECT * FROM read_csv(?, header = true, "
+                "types = {'release': 'VARCHAR', 'county_fips': 'VARCHAR'})", [str(history_csv)])
+            releases = tuple(r[0] for r in con.execute(
+                "SELECT DISTINCT release FROM history ORDER BY 1").fetchall())
+        if releases:   # written together with county_history.csv (smm.history)
+            con.execute(
+                "CREATE TABLE provider_history AS SELECT * FROM read_csv(?, header = true, "
+                "types = {'release': 'VARCHAR', 'county_fips': 'VARCHAR', 'provider': 'VARCHAR'})",
+                [str(data_dir / "counties" / "county_provider_history.csv")])
         sens_csv = data_dir / "meta" / "sensitivity.csv"
         sens = None
         if sens_csv.exists():
@@ -258,7 +289,7 @@ class Model:
                 sens = list(csv.DictReader(fh))
         hex_cols = {r[0] for r in con.execute("DESCRIBE hex_parts").fetchall()} if has_cap else set()
         has_bead_unserved = BEAD_UNSERVED_COLUMN in cols and BEAD_UNSERVED_COLUMN in hex_cols
-        return cls(con, info, config(), names, has_comp, has_prov, has_cap, sens, has_bead_unserved)
+        return cls(con, info, config(), names, has_comp, has_prov, has_cap, sens, has_bead_unserved, releases)
 
     # ---------- helpers ----------
 
@@ -477,6 +508,118 @@ class Model:
                                     "v1_rule": _tier_rule(v1, floor, self.tier_rules())}
             out["capacity"] = self._capacity(c)
         return out
+
+    # ---------- what changed between FCC releases ----------
+
+    def _release_pair(self, from_release: str | None, to_release: str | None) -> tuple[str, str]:
+        if len(self.releases) < 2:
+            raise AreaError(NO_HISTORY)
+        a = str(from_release or self.releases[0]).strip()
+        b = str(to_release or self.releases[-1]).strip()
+        for r in (a, b):
+            if r not in self.releases:
+                raise AreaError(f"No FCC release {_echo(r)}. This build has {', '.join(self.releases)}.")
+        if a >= b:
+            raise AreaError(f"from_release ({a}) must be earlier than to_release ({b}).")
+        return a, b
+
+    def _dropped_providers(self, a: str, b: str) -> dict[str, list[dict]]:
+        """County FIPS -> the large providers of release a that release b barely reports, largest first."""
+        rows = self._rows(
+            f"SELECT o.county_fips, o.provider, o.coverage AS from_coverage, coalesce(n.coverage, 0) AS to_coverage "
+            f"FROM provider_history o LEFT JOIN (SELECT * FROM provider_history WHERE release = ?) n "
+            f"USING (county_fips, provider) WHERE o.release = ? AND o.coverage >= {history.LARGE} "
+            f"AND coalesce(n.coverage, 0) < {history.KEPT} * o.coverage ORDER BY 1, 3 DESC, 2", [b, a])
+        out: dict[str, list[dict]] = {}
+        for r in rows:
+            out.setdefault(r.pop("county_fips"), []).append(r)
+        return out
+
+    def what_changed(self, area: str | None = None, state: str | None = None, measure: str = "fiber",
+                     from_release: str | None = None, to_release: str | None = None, n: int = 10) -> dict:
+        n = int(n)
+        if not 1 <= n <= 50:
+            raise AreaError("n must be between 1 and 50.")
+        key = str(measure).strip().lower().replace(" ", "_").replace("-", "_")
+        if key not in MEASURES:
+            raise AreaError(f"Unknown measure {_echo(measure)}. Use {', '.join(MEASURES)}.")
+        a, b = self._release_pair(from_release, to_release)
+        head = {"from_release": a, "to_release": b, "releases_available": list(self.releases)}
+        notes = {"note": CHANGE_NOTE, "tier_note": TIER_NOTE, "providers_dropped_note": DROPPED_NOTE}
+        if area and str(area).strip():
+            return head | self._county_changes(self.resolve(area), a, b) | notes
+
+        col, code = MEASURES[key], self.state_code(state)
+        # Both releases are weighted by the later one's households, so a new ACS vintage isn't read as a change.
+        base = (f"(SELECT n.county_fips, n.county_name, n.households, o.tier AS old_tier, n.tier AS new_tier, "
+                + ", ".join(f"o.{c} AS old_{k}, n.{c} AS new_{k}" for k, c in MEASURES.items())
+                + " FROM history o JOIN history n USING (county_fips) WHERE o.release = ? AND n.release = ?"
+                + (" AND o.county_fips IN (SELECT county_fips FROM county WHERE state = ?)" if code else "")
+                + ")")
+        params = [a, b] + ([code] if code else [])
+
+        coverage = {}
+        for k in MEASURES:
+            old, new = self.con.execute(
+                f"SELECT sum(old_{k} * households) / sum(households), sum(new_{k} * households) / sum(households) "
+                f"FROM {base} WHERE old_{k} IS NOT NULL AND new_{k} IS NOT NULL", params).fetchone()
+            coverage[k] = {"from_share": _r(old, 4), "to_share": _r(new, 4),
+                           "change_points": _r(100 * (new - old), 1)}
+
+        delta = f"(new_{key} - old_{key})"
+        # shares are stored to 4 decimals; round the difference so exactly 10 points counts
+        counted = self.con.execute(
+            f"SELECT count(*), count(*) FILTER (WHERE round({delta}, 4) >= {BIG_MOVE}), "
+            f"count(*) FILTER (WHERE round({delta}, 4) <= -{BIG_MOVE}) FROM {base}", params).fetchone()
+
+        def movers(sign: int) -> list[dict]:
+            rows = self._rows(
+                f"SELECT county_fips, county_name, old_{key} AS from_share, new_{key} AS to_share, "
+                f"round(100 * {delta}, 1) AS change_points, CAST(round(abs({delta}) * households) AS BIGINT) "
+                f"AS households_affected, old_tier AS from_tier, new_tier AS to_tier FROM {base} "
+                f"WHERE {sign} * {delta} > 0 ORDER BY abs({delta}) * households DESC, county_fips LIMIT ?",
+                [*params, n])
+            return [r | {"providers_dropped": [d["provider"] for d in dropped.get(r["county_fips"], [])]}
+                    for r in rows]
+
+        dropped = self._dropped_providers(a, b)
+        compared = dict(self.con.execute(f"SELECT county_fips, round({delta}, 4) FROM {base}", params).fetchall())
+        flagged = [f for f in compared if f in dropped]
+        names = Counter(d["provider"] for f in flagged for d in dropped[f])
+
+        tiers = self._rows(
+            f"SELECT old_tier AS from_tier, new_tier AS to_tier, count(*) AS counties FROM {base} "
+            f"WHERE old_tier <> new_tier GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2", params)
+        return head | {
+            "state": code, "measure": key, "counties_compared": int(counted[0]),
+            "coverage": coverage,
+            "counties_up_10_points_or_more": int(counted[1]),
+            "counties_down_10_points_or_more": int(counted[2]),
+            "largest_gains": movers(1), "largest_losses": movers(-1),
+            "providers_dropped": {
+                "counties": len(flagged),
+                "of_counties_down_10_points_or_more": sum(1 for f in flagged
+                                                          if compared[f] is not None and compared[f] <= -BIG_MOVE),
+                "most_counties": [{"provider": p, "counties": c}
+                                  for p, c in sorted(names.items(), key=lambda x: (-x[1], x[0]))[:5]]},
+            "ranked_by": "households affected: the change in share times the county's households",
+            "tier_changes": {"total": sum(t["counties"] for t in tiers), "moves": tiers},
+        } | notes
+
+    def _county_changes(self, fips: str, a: str, b: str) -> dict:
+        rows = self._rows("SELECT * FROM history WHERE county_fips = ? AND release BETWEEN ? AND ? "
+                          "ORDER BY release", [fips, a, b])
+        if len(rows) < 2 or rows[0]["release"] != a or rows[-1]["release"] != b:
+            raise AreaError(f"County {fips} isn't in both release {a} and release {b}.")
+        first, last = rows[0], rows[-1]
+        return {
+            "county_fips": fips, "county_name": last["county_name"],
+            "by_release": [{"release": r["release"], "households": r["households"], "tier": r["tier"],
+                            **{k: r[c] for k, c in MEASURES.items()}} for r in rows],
+            "change_points": {k: (None if first[c] is None or last[c] is None
+                                  else _r(100 * (last[c] - first[c]), 1)) for k, c in MEASURES.items()},
+            "providers_dropped": self._dropped_providers(a, b).get(fips, []),
+        }
 
     # ---------- weekend 7: capacity ----------
 
