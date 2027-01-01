@@ -589,6 +589,7 @@ def run_release(rel: Release, env: dict, builds: Path | None = None, work_root: 
         baseline = read_site_tiers()
         if rel.mode in ("latest", "config"):
             run.module("export_site")
+            run.module("history")
             run.module("sensitivity", "--write")
             run.module("tier_map")
             manifest["movers"] = tier_movers(baseline, read_site_tiers())

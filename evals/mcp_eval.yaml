@@ -288,3 +288,25 @@
   call: {tool: export_territory_list, args: {region: South}}
   expect:
     - {error_contains: "more than 500"}
+
+- id: what-changed-us
+  question: Which counties gained fiber since mid-2025?
+  call: {tool: what_changed, args: {measure: fiber, from_release: "2025-06-30", to_release: "2026-06-30", n: 5}}
+  expect:
+    - {path: counties_compared, equals: 3221}
+    - {path: largest_gains, length: 5}
+    - {path: "coverage.fiber.change_points", at_least: 4}
+    - {path: note, contains: "reported"}
+
+- id: what-changed-dropped-provider
+  question: Did fiber really drop in Fayette County, KY?
+  call: {tool: what_changed, args: {area: "21067"}}
+  expect:
+    - {path: "providers_dropped[0].provider", contains: Metronet}
+    - {path: providers_dropped_note, contains: business-only}
+
+- id: what-changed-bad-release
+  question: What changed since 2020?
+  call: {tool: what_changed, args: {from_release: "2020-06-30"}}
+  expect:
+    - {error_contains: "No FCC release"}

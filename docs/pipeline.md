@@ -116,6 +116,20 @@ dates and BEAD awards came later. Older FCC releases may also have different col
 contracts are for, and the alert says which release broke which column. A backfill of a release that is already
 published with the capacity model stops with an error instead of replacing it.
 
+## What changed between releases
+
+`site/sources/counties/county_history.csv` holds each release's county coverage (100/20 by technology) and tier
+before the capacity check. The MCP tool `what_changed` reads it, along with
+`county_provider_history.csv` (terrestrial providers per county), from which it flags counties where a large provider
+stopped being reported. A `latest` or `config` rebuild adds or replaces
+its own release (`smm.history`). After a backfill, add the older releases from a data-builds checkout and commit
+the file:
+
+```
+git worktree add --detach builds origin/data-builds
+make history BUILDS=builds
+```
+
 ## Disk, time and cost
 
 - GitHub-hosted runners are free for public repositories. A run first deletes preinstalled toolchains the

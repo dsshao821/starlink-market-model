@@ -1,4 +1,4 @@
-.PHONY: pipeline pipeline-plan pipeline-latest backfill contracts fetch-fcc-summaries sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check bead-ulfw weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
+.PHONY: history pipeline pipeline-plan pipeline-latest backfill contracts fetch-fcc-summaries sensitivity tier-map fetch-raw fetch-fcc fetch-bead fcc-locations bead-profile bead celestrak-latest capacity capacity-check bead-ulfw weekend7 territory-list freshness freshness-write celestrak rebuild acs acs-pre-starlink competitors weekend5 fcc-profile county starlink-check diagnose ookla ookla-county score sanity weekend2 site-data site-sample site-install site-dev site mcp eval test
 
 acs:
 	uv run --env-file .env python -m smm.ingest_acs
@@ -84,7 +84,7 @@ capacity-check:
 bead-ulfw:
 	uv run python -m smm.bead_ulfw
 
-weekend7: fetch-raw fcc-locations bead celestrak-latest capacity capacity-check site-data
+weekend7: fetch-raw fcc-locations bead celestrak-latest capacity capacity-check site-data history
 
 # A territory list shaped like a CRM import, from the committed site data. Any of STATE, REGION, TIER, LEVEL:
 #   make territory-list STATE=WA TIER=Push        make territory-list REGION=Pacific LEVEL=county
@@ -114,6 +114,11 @@ site-dev: site-examples
 
 site: site-examples
 	cd site && npm run sources && npm run build
+
+# County coverage and tier by FCC release (site/sources/counties/county_history.csv), for what_changed.
+# BUILDS is a data-builds checkout, to add older releases: make history BUILDS=builds
+history:
+	uv run python -m smm.history $(if $(BUILDS),--builds "$(BUILDS)")
 
 # Weekend 8: move each weight and capacity assumption 20% down and up (and all of them at once, 200 random
 # draws), and see what happens to the top 25 and the tiers. Reads the committed site data; writes the two
@@ -153,7 +158,7 @@ celestrak:
 # Set the new release in config/weights.yaml first (the data-update issue says what to change).
 # The eval's expected numbers come from the old build, so after a real rebuild some may fail:
 # update the ones that moved for a real reason.
-rebuild: acs acs-pre-starlink county ookla ookla-county competitors score sanity fcc-locations bead celestrak-latest capacity capacity-check site-data sensitivity tier-map freshness-write test eval
+rebuild: acs acs-pre-starlink county ookla ookla-county competitors score sanity fcc-locations bead celestrak-latest capacity capacity-check site-data history sensitivity tier-map freshness-write test eval
 	@echo "Rebuilt. Read the sanity output above, then commit site/sources/, site/static/counties.geojson, docs/tier-map.svg and docs/freshness.*"
 
 # The automated rebuild (smm.pipeline; .github/workflows/rebuild.yml runs it in GitHub Actions).

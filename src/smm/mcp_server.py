@@ -1,6 +1,6 @@
 """MCP server for the Starlink market model (weekend 4).
 
-Read-only. Seven tools over the county scores the site uses, plus two resources:
+Read-only. Eight tools over the county scores the site uses, plus two resources:
 
 - top_markets(state, tier, n, conversion_target)   ranked counties with score and a one-line reason
 - explain_area(area)             each input, its percentile and how it moved the score
@@ -10,6 +10,7 @@ Read-only. Seven tools over the county scores the site uses, plus two resources:
 - what_if(weights, ceiling, take rates, state, n)  re-rank under other weights and capacity assumptions,
                                  and list the counties that change tier (weekend 7)
 - export_territory_list(state or region, tier, level)  a CSV shaped like a CRM territory import (weekend 7)
+- what_changed(area or state, measure)  coverage and tier changes between FCC releases
 - data_freshness()               as-of dates, row counts and the last release check per source
 - smm://methodology, smm://data-dictionary
 
@@ -38,6 +39,7 @@ ones discounted) x fit (geometric mean of {inputs} percentiles).
 Answer from the tools, and say the numbers come from this model, not from Starlink. Use
 explain_area for "why", compare_areas for "X vs Y", {competitor_tool}what_if for "what if the
 weights (or the capacity assumptions) were different", export_territory_list for a territory list or CSV,
+what_changed for how coverage or tiers moved between FCC releases (say the changes are as reported to the FCC),
 and data_freshness before saying how current the data is. Read smm://methodology to explain how a number is made.
 """
 TIERS_V1 = ("Tiers are Push, Grow and Low priority. There is no Hold tier in this build: it needs the capacity "
@@ -165,6 +167,26 @@ def build_server(model: Model | None = None) -> MCPServer:
         national rank, score, addressable households, flags (conversion target, window closing) and a
         one-line rationale. Up to 500 rows; narrow by tier or state for more."""
         return m.export_territory_list(state, region, tier, level)
+
+    @server.tool(annotations=READ_ONLY)
+    @friendly
+    def what_changed(
+        area: Annotated[str | None, Field(description="One county (FIPS or name) to follow across releases. "
+                                                      "Omit for a state or the US.")] = None,
+        state: Annotated[str | None, Field(description="2-letter code or name. Omit for the whole US.")] = None,
+        measure: Annotated[str, Field(description="Which coverage to rank counties by: fiber, fixed_wireless, "
+                                                  "cable or terrestrial (any of them), all at 100/20.")] = "fiber",
+        from_release: Annotated[str | None, Field(description="Earlier FCC as-of date (YYYY-MM-DD). "
+                                                              "Omit for the oldest.")] = None,
+        to_release: Annotated[str | None, Field(description="Later FCC as-of date. Omit for the newest.")] = None,
+        n: Annotated[int, Field(description="How many gaining and losing counties to list, 1 to 50.",
+                                json_schema_extra={"minimum": 1, "maximum": 50})] = 10,
+    ) -> dict[str, Any]:
+        """What changed between FCC releases, such as which counties gained fiber or fixed wireless: coverage
+        before and after, the counties with the largest gains and losses, and tier moves. Given an area, that
+        county's coverage and tier in each release. Changes are what providers reported, not verified builds: a
+        county with providers_dropped has a large provider that stopped being reported, so say so."""
+        return m.what_changed(area, state, measure, from_release, to_release, n)
 
     @server.tool(annotations=READ_ONLY)
     @friendly
